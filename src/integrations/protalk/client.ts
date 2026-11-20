@@ -291,6 +291,6 @@ export class ProTalkDBClient {
 
 export const protalkDb = new ProTalkDBClient();
 export const dbClient = protalkDb;
-export const sqlite = protalkDb; // Backward-compatibility alias
 export const createClient = () => protalkDb;
 export default protalkDb;
+

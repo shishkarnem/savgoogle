@@ -28,6 +28,16 @@ export const NeuronSphereCanvas: React.FC<NeuronSphereProps> = ({
     let animId: number;
     let angleX = 0;
     let angleY = 0;
+    let isVisible = true;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0];
+        isVisible = entry ? entry.isIntersecting : true;
+      },
+      { threshold: 0.05 }
+    );
+    observer.observe(canvas);
 
     const points: Array<{ x: number; y: number; z: number; baseR: number; phase: number }> = [];
     const radius = size * 0.44;
@@ -46,6 +56,11 @@ export const NeuronSphereCanvas: React.FC<NeuronSphereProps> = ({
     }
 
     const render = () => {
+      if (!isVisible || document.hidden) {
+        animId = requestAnimationFrame(render);
+        return;
+      }
+
       ctx.clearRect(0, 0, canvas.width, canvas.height);
 
       const speed = isRecording ? 0.035 : 0.012;
@@ -128,6 +143,7 @@ export const NeuronSphereCanvas: React.FC<NeuronSphereProps> = ({
 
     return () => {
       cancelAnimationFrame(animId);
+      observer.disconnect();
     };
   }, [isRecording, color, lineColor, glowColor, pointCount, size]);
 

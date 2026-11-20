@@ -40,16 +40,16 @@ export const DevModeToggle: React.FC = () => {
   return (
     <button
       onClick={handleToggle}
-      className={`fixed bottom-4 right-4 z-[100] px-3 py-2 rounded-lg text-xs font-mono transition-all duration-300 border shadow-lg ${
+      className={`fixed bottom-4 right-4 z-[100] px-3.5 py-2 rounded-xl text-sm font-mono transition-all duration-300 border shadow-lg liquid-bubble-secondary ${
         isDevMode
-          ? 'bg-green-500/20 border-green-500/50 text-green-400 hover:bg-green-500/30'
-          : 'bg-red-500/20 border-red-500/50 text-red-400 hover:bg-red-500/30'
+          ? 'border-amber-400/60 text-amber-300'
+          : 'border-white/30 text-white/85'
       }`}
-      title={isDevMode ? 'DEV Mode - кликните для PROD режима' : 'PROD Mode - кликните для DEV режима'}
+      title={isDevMode ? 'Режим разработки — нажмите для переключения' : 'Рабочий режим — нажмите для переключения'}
     >
       <div className="flex items-center gap-2">
-        <div className={`w-2 h-2 rounded-full ${isDevMode ? 'bg-green-400' : 'bg-red-400'} animate-pulse`} />
-        <span>{isDevMode ? 'DEV' : 'PROD'}</span>
+        <div className={`w-2 h-2 rounded-full ${isDevMode ? 'bg-amber-300' : 'bg-white/70'} animate-pulse`} />
+        <span>{isDevMode ? 'Dev' : 'Prod'}</span>
       </div>
     </button>
   );

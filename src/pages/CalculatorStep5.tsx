@@ -243,7 +243,7 @@ ${sourceText}`
           <div className="steam-fade space-y-5 w-full">
             <div className="flex justify-between items-center border-b border-foreground/10 pb-3 mb-6">
               <h2 className="text-xl md:text-4xl text-primary">Калькулятор Замены</h2>
-              <button onClick={() => navigate('/')} className="text-primary underline text-xs md:text-base opacity-70 hover:opacity-100 transition-opacity">
+              <button onClick={() => navigate('/')} className="text-primary underline text-sm md:text-base opacity-70 hover:opacity-100 transition-opacity">
                 Вернуться
               </button>
             </div>
@@ -252,7 +252,7 @@ ${sourceText}`
               <Rivets />
               
               <div className="mb-6">
-                <div className="flex justify-between text-xs text-muted-foreground mb-2">
+                <div className="flex justify-between text-sm text-muted-foreground mb-2">
                   <span>Шаг 5 из 8</span>
                   <span>62%</span>
                 </div>
@@ -276,7 +276,7 @@ ${sourceText}`
                       variant="outline"
                       size="sm"
                       onClick={openAiDialog}
-                      className="gap-1.5 text-xs border-primary/30 hover:bg-primary/10 hover:border-primary"
+                      className="gap-1.5 text-sm border-primary/30 hover:bg-primary/10 hover:border-primary"
                     >
                       <Sparkles className="w-3.5 h-3.5 text-primary" />
                       ИИ-Улучшение ТЗ
@@ -301,7 +301,7 @@ ${sourceText}`
                     }}
                     maxLength={1600}
                   />
-                  <p className="text-xs text-muted-foreground text-right">
+                  <p className="text-sm text-muted-foreground text-right">
                     {functionality.length}/1600
                   </p>
                 </div>
@@ -348,7 +348,7 @@ ${sourceText}`
                   </div>
                   <div>
                     <h3 className="text-sm font-bold text-primary">ИИ-Улучшение ТЗ</h3>
-                    <p className="text-[10px] text-foreground/50">Помощь в составлении технического задания</p>
+                    <p className="text-sm text-foreground/50">Помощь в составлении технического задания</p>
                   </div>
                 </div>
                 <div className="flex items-center gap-2">
@@ -357,7 +357,7 @@ ${sourceText}`
                     size="sm" 
                     onClick={applyTzFromAi} 
                     disabled={isSummarizing || aiLoading}
-                    className="text-xs gap-1"
+                    className="text-sm gap-1"
                   >
                     {isSummarizing ? (
                       <>
@@ -387,9 +387,9 @@ ${sourceText}`
                         <div className="prose prose-sm prose-invert max-w-none whitespace-pre-wrap">
                           <ReactMarkdown>{msg.content.replace(/##RESULT_TZ:[\s\S]+?##/g, '').trim()}</ReactMarkdown>
                           {msg.content.includes('##RESULT_TZ:') && (
-                            <div className="mt-2 p-2 border border-green-500/30 rounded-lg bg-green-500/10">
-                              <p className="text-[10px] text-green-400 font-bold mb-1">📋 Готовое ТЗ (нажмите "Применить")</p>
-                              <p className="text-xs text-foreground/80">{msg.content.match(/##RESULT_TZ:([\s\S]+?)##/)?.[1]?.trim().substring(0, 100)}...</p>
+                            <div className="mt-2 p-2 border border-amber-500/30 rounded-lg bg-amber-500/10">
+                              <p className="text-sm text-amber-400 font-bold mb-1">📋 Готовое ТЗ (нажмите "Применить")</p>
+                              <p className="text-sm text-foreground/80">{msg.content.match(/##RESULT_TZ:([\s\S]+?)##/)?.[1]?.trim().substring(0, 100)}...</p>
                             </div>
                           )}
                         </div>
@@ -403,7 +403,7 @@ ${sourceText}`
                   <div className="flex justify-start">
                     <div className="bg-card/80 border border-primary/10 p-3 rounded-2xl rounded-tl-sm flex items-center gap-2">
                       <Loader2 size={14} className="animate-spin text-primary" />
-                      <span className="text-xs text-foreground/60">{isSummarizing ? 'Компоную ТЗ до 2000 символов...' : 'Думаю...'}</span>
+                      <span className="text-sm text-foreground/60">{isSummarizing ? 'Компоную ТЗ до 2000 символов...' : 'Думаю...'}</span>
                     </div>
                   </div>
                 )}

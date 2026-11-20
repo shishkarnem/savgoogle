@@ -24,12 +24,12 @@ export const BrowserWarningModal: React.FC<BrowserWarningModalProps> = ({ lang }
           href="https://t.me/SAVPartnerBot"
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex items-center gap-2 px-6 py-3 bg-greenland-ice text-white dark:text-greenland-deep font-bold rounded-xl hover:bg-blue-600 transition-all shadow-lg shadow-greenland-ice/30 text-lg"
+          className="inline-flex items-center gap-2 px-6 py-3 bg-amber-400/90 text-stone-950 font-bold rounded-xl hover:bg-amber-500 transition-all shadow-lg text-lg"
         >
           <ExternalLink size={20} />
           {lang === 'ru' ? 'Открыть Telegram бота' : 'ОТКРЫТЬ БОТА'}
         </a>
-        <p className="mt-4 text-xs text-gray-500">
+        <p className="mt-4 text-sm text-gray-500">
           @SAVPartnerBot
         </p>
       </div>

@@ -62,7 +62,7 @@ const CalculatorStep6: React.FC = () => {
           <div className="steam-fade space-y-5 w-full">
             <div className="flex justify-between items-center border-b border-foreground/10 pb-3 mb-6">
               <h2 className="text-xl md:text-4xl text-primary">Калькулятор Замены</h2>
-              <button onClick={() => navigate('/')} className="text-primary underline text-xs md:text-base opacity-70 hover:opacity-100 transition-opacity">
+              <button onClick={() => navigate('/')} className="text-primary underline text-sm md:text-base opacity-70 hover:opacity-100 transition-opacity">
                 Вернуться
               </button>
             </div>
@@ -71,7 +71,7 @@ const CalculatorStep6: React.FC = () => {
               <Rivets />
               
               <div className="mb-6">
-                <div className="flex justify-between text-xs text-muted-foreground mb-2">
+                <div className="flex justify-between text-sm text-muted-foreground mb-2">
                   <span>Шаг 6 из 8</span>
                   <span>75%</span>
                 </div>
@@ -101,9 +101,9 @@ const CalculatorStep6: React.FC = () => {
                           : 'border-primary/20 bg-background/30 hover:border-primary/50'
                       }`}
                     >
-                      <Check className="w-6 h-6 mx-auto mb-2 text-green-500" />
+                      <Check className="w-6 h-6 mx-auto mb-2 text-amber-500" />
                       <div className="font-medium">Да</div>
-                      <div className="text-xs text-muted-foreground">+10% в месяц</div>
+                      <div className="text-sm text-muted-foreground">+10% в месяц</div>
                     </button>
                     
                     <button
@@ -116,7 +116,7 @@ const CalculatorStep6: React.FC = () => {
                     >
                       <div className="w-6 h-6 mx-auto mb-2 text-muted-foreground">✕</div>
                       <div className="font-medium">Нет</div>
-                      <div className="text-xs text-muted-foreground">Самостоятельно</div>
+                      <div className="text-sm text-muted-foreground">Самостоятельно</div>
                     </button>
                   </div>
                 </div>

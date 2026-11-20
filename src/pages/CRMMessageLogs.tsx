@@ -18,11 +18,11 @@ const PAGE_SIZE_OPTIONS = [25, 100, 1000, -1] as const;
 const DEFAULT_PAGE_SIZE = 50;
 
 const statusColors: Record<string, string> = {
-  sent: 'bg-green-500/20 text-green-400 border-green-500/30',
-  delivered: 'bg-blue-500/20 text-blue-400 border-blue-500/30',
+  sent: 'bg-amber-500/20 text-amber-400 border-amber-500/30',
+  delivered: 'bg-amber-400/15 text-amber-200 border-amber-300/35',
   read: 'bg-cyan-500/20 text-cyan-400 border-cyan-500/30',
   pending: 'bg-yellow-500/20 text-yellow-400 border-yellow-500/30',
-  failed: 'bg-red-500/20 text-red-400 border-red-500/30',
+  failed: 'bg-white/10 text-white/80 border-white/25',
 };
 
 type MessageLog = { id: string; client_id: string; telegram_id: string; direction: string; message: string; sent_at: string; status: string; error_message: string | null; media?: any[] };
@@ -119,10 +119,10 @@ const CRMMessageLogs: React.FC = () => {
            </Select>
           </div>
           <div className="flex items-center gap-1.5 ml-2">
-            <span className="text-[10px] text-muted-foreground whitespace-nowrap">Строк:</span>
+            <span className="text-sm text-muted-foreground whitespace-nowrap">Строк:</span>
             {PAGE_SIZE_OPTIONS.map(size => (
               <button key={size} onClick={() => { setPageSize(size); setCurrentPage(1); }}
-                className={`text-[10px] px-1.5 py-0.5 rounded border ${pageSize === size ? 'bg-primary/20 border-primary/40 text-primary' : 'border-border text-muted-foreground hover:text-foreground'}`}>
+                className={`text-sm px-1.5 py-0.5 rounded border ${pageSize === size ? 'bg-primary/20 border-primary/40 text-primary' : 'border-border text-muted-foreground hover:text-foreground'}`}>
                 {size === -1 ? 'Все' : size}
               </button>
             ))}
@@ -145,14 +145,14 @@ const CRMMessageLogs: React.FC = () => {
               <TableBody>
                 {paginated.map(msg => (
                   <TableRow key={msg.id} className={msg.status === 'failed' ? 'bg-destructive/5' : ''}>
-                    <TableCell className="text-xs whitespace-nowrap">{format(new Date(msg.sent_at), 'dd.MM.yy HH:mm:ss', { locale: ru })}</TableCell>
+                    <TableCell className="text-sm whitespace-nowrap">{format(new Date(msg.sent_at), 'dd.MM.yy HH:mm:ss', { locale: ru })}</TableCell>
                     <TableCell><Badge variant="outline" className={msg.direction === 'outgoing' ? 'text-primary border-primary/30' : 'text-muted-foreground'}>{msg.direction === 'outgoing' ? '→' : '←'}</Badge></TableCell>
                     <TableCell><Badge variant="outline" className={statusColors[msg.status] || ''}>{msg.status}</Badge></TableCell>
                     <TableCell className="text-sm truncate max-w-[150px]">{clientMap.get(msg.client_id) || msg.client_id?.slice(0, 8)}</TableCell>
-                    <TableCell className="text-xs font-mono">{msg.telegram_id}</TableCell>
-                    <TableCell className="text-xs max-w-[300px]"><div className="truncate" title={msg.message}>{msg.message?.slice(0, 100) || '—'}</div></TableCell>
-                    <TableCell className="text-xs text-center">{Array.isArray(msg.media) && msg.media.length > 0 ? `📎${msg.media.length}` : '—'}</TableCell>
-                    <TableCell className="text-xs text-destructive max-w-[200px] truncate">{msg.error_message || '—'}</TableCell>
+                    <TableCell className="text-sm font-mono">{msg.telegram_id}</TableCell>
+                    <TableCell className="text-sm max-w-[300px]"><div className="truncate" title={msg.message}>{msg.message?.slice(0, 100) || '—'}</div></TableCell>
+                    <TableCell className="text-sm text-center">{Array.isArray(msg.media) && msg.media.length > 0 ? `📎${msg.media.length}` : '—'}</TableCell>
+                    <TableCell className="text-sm text-destructive max-w-[200px] truncate">{msg.error_message || '—'}</TableCell>
                   </TableRow>
                 ))}
                 {paginated.length === 0 && <TableRow><TableCell colSpan={8} className="text-center py-8 text-muted-foreground">Нет сообщений</TableCell></TableRow>}

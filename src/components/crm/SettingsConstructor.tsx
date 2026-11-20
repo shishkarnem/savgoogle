@@ -63,7 +63,7 @@ export const SettingsConstructor: React.FC<SettingsConstructorProps> = ({
         <div className="space-y-3">
           <div className="flex items-center justify-between">
             <h4 className="font-medium text-sm">{getTitle()}</h4>
-            <Button variant="ghost" size="sm" onClick={handleReset} className="h-7 px-2 text-xs">
+            <Button variant="ghost" size="sm" onClick={handleReset} className="h-7 px-2 text-sm">
               <RotateCcw className="h-3 w-3 mr-1" />Сбросить
             </Button>
           </div>

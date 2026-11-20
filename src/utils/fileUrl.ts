@@ -1,6 +1,7 @@
+import { getDirectFileUrl } from './fileStorage';
+
 /**
- * Универсальный хелпер для формирования коротких и полных ссылок на файлы
- * с автоматической поддержкой текущего домена (sav-bot.ru, sav-ai.ru и др.)
+ * Универсальный хелпер для получения прямых облачных ссылок на файлы (https://file.pro-talk.ru/tgf/...)
  */
 
 export function getCurrentOrigin(): string {
@@ -11,12 +12,18 @@ export function getCurrentOrigin(): string {
 }
 
 /**
- * Получить относительную короткую ссылку на файл
- * @example getFileUrl(5, 'robot-full-opt.glb') => '/file/5/robot-full-opt.glb'
+ * Получить прямую облачную ссылку на файл по id, file_key или пути
  */
 export function getFileUrl(idOrKey: number | string, slug?: string): string {
   if (!idOrKey) return '';
-  if (typeof idOrKey === 'string' && (idOrKey.startsWith('http://') || idOrKey.startsWith('https://') || idOrKey.startsWith('/'))) {
+  if (typeof idOrKey === 'string' && (idOrKey.startsWith('http://') || idOrKey.startsWith('https://'))) {
+    return idOrKey;
+  }
+  const direct = getDirectFileUrl(idOrKey);
+  if (direct && (direct.startsWith('http://') || direct.startsWith('https://'))) {
+    return direct;
+  }
+  if (typeof idOrKey === 'string' && idOrKey.startsWith('/')) {
     return idOrKey;
   }
   if (slug) {
@@ -26,8 +33,7 @@ export function getFileUrl(idOrKey: number | string, slug?: string): string {
 }
 
 /**
- * Получить абсолютную короткую ссылку на файл с учетом текущего домена
- * @example getFullFileUrl(5, 'robot-full-opt.glb') => 'https://sav-bot.ru/file/5/robot-full-opt.glb'
+ * Получить полную прямую ссылку на файл (всегда https://...)
  */
 export function getFullFileUrl(idOrKey: number | string, slug?: string): string {
   const rel = getFileUrl(idOrKey, slug);

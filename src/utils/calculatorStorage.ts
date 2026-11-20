@@ -138,17 +138,26 @@ export function startNewCalculation(currentData?: any, currentStep: string = 'st
   localStorage.setItem(STORAGE_KEY, JSON.stringify(calculations));
   setActiveCalculationId(newId);
 
-  // 3. Clear session storage to fresh default state
+  // 3. Clear session and local storage to fresh default state
   sessionStorage.setItem(CURRENT_DATA_KEY, JSON.stringify(defaultData));
   localStorage.setItem('sav_calculator_data', JSON.stringify(defaultData));
   localStorage.setItem(CURRENT_DATA_KEY, JSON.stringify(defaultData));
+  localStorage.setItem('sav_calculator_data_updated_at', String(Date.now()));
 
   // Remove stale transient flags
   sessionStorage.removeItem('sav-calculator-tz');
   sessionStorage.removeItem('sav-calculator-dictation');
   sessionStorage.removeItem('sav-business-description');
+  sessionStorage.removeItem('sav-calculator-comment');
+  sessionStorage.removeItem('sav-calculator-tz-mode');
   sessionStorage.removeItem('sav-company-name');
   sessionStorage.removeItem('sav-project-name');
+  localStorage.removeItem('sav_calculator_tz');
+  localStorage.removeItem('sav_calculator_tz_updated_at');
+  localStorage.removeItem('sav_calculator_comment');
+  localStorage.removeItem('sav_calculator_tz_mode');
+  localStorage.removeItem('sav_company_name');
+  localStorage.removeItem('sav_project_name');
 
   window.dispatchEvent(new CustomEvent('sav_calculations_updated', { detail: { activeId: newId, calculations } }));
   window.dispatchEvent(new CustomEvent('sav_calculator_switched', { detail: { id: newId, data: defaultData } }));
@@ -172,6 +181,20 @@ export function switchToCalculation(targetId: string, currentDataToSave?: any, c
   sessionStorage.setItem(CURRENT_DATA_KEY, JSON.stringify(target.data));
   localStorage.setItem('sav_calculator_data', JSON.stringify(target.data));
   localStorage.setItem(CURRENT_DATA_KEY, JSON.stringify(target.data));
+  localStorage.setItem('sav_calculator_data_updated_at', String(Date.now()));
+
+  const tzVal = typeof target.data?.functionality === 'string' ? target.data.functionality : '';
+  sessionStorage.setItem('sav-calculator-tz', tzVal);
+  sessionStorage.setItem('sav-calculator-dictation', tzVal);
+  localStorage.setItem('sav_calculator_tz', tzVal);
+  if (target.data?.comment) {
+    sessionStorage.setItem('sav-calculator-comment', target.data.comment);
+    localStorage.setItem('sav_calculator_comment', target.data.comment);
+  }
+  if (target.data?.company) {
+    sessionStorage.setItem('sav-company-name', target.data.company);
+    localStorage.setItem('sav_company_name', target.data.company);
+  }
 
   window.dispatchEvent(new CustomEvent('sav_calculations_updated', { detail: { activeId: targetId, calculations } }));
   window.dispatchEvent(new CustomEvent('sav_calculator_switched', { detail: { id: targetId, data: target.data } }));

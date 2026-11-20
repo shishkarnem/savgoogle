@@ -87,13 +87,13 @@ export const ReferralDashboard: React.FC = () => {
                   {profile?.full_name || profile?.first_name || 'Пользователь'}
                 </h2>
                 {profile?.role && (
-                  <span className="px-2 py-0.5 rounded-full bg-amber-400/10 border border-amber-400/30 text-amber-300 text-[10px] font-bold uppercase tracking-wider">
+                  <span className="px-2 py-0.5 rounded-full bg-amber-400/10 border border-amber-400/30 text-amber-300 text-sm font-bold tracking-wider">
                     {profile.role}
                   </span>
                 )}
               </div>
 
-              <div className="flex flex-wrap items-center gap-3 mt-1.5 text-xs text-slate-300">
+              <div className="flex flex-wrap items-center gap-3 mt-1.5 text-sm text-slate-300">
                 {profile?.username && (
                   <a 
                     href={`https://t.me/${profile.username}`} 
@@ -116,12 +116,12 @@ export const ReferralDashboard: React.FC = () => {
             {!profile?.email ? (
               <button
                 onClick={() => setShowLinkEmailModal(true)}
-                className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-black text-xs font-bold transition-all shadow-md shadow-amber-400/10"
+                className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-black text-sm font-bold transition-all shadow-md shadow-amber-400/10"
               >
                 <Mail size={14} /> Привязать Email
               </button>
             ) : (
-              <div className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs font-medium">
+              <div className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-400 text-sm font-medium">
                 <ShieldCheck size={14} /> {profile.email}
               </div>
             )}
@@ -129,7 +129,7 @@ export const ReferralDashboard: React.FC = () => {
             {!profile?.phone && window.Telegram?.WebApp && (
               <button
                 onClick={requestTelegramPhone}
-                className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-white text-xs font-semibold transition-all"
+                className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-white text-sm font-semibold transition-all"
               >
                 <Phone size={14} /> Привязать номер
               </button>
@@ -148,27 +148,27 @@ export const ReferralDashboard: React.FC = () => {
         {/* Account Details Row */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-6 pt-6 border-t border-white/10">
           <div className="p-3 rounded-2xl bg-white/[0.02] border border-white/5">
-            <div className="text-[11px] text-slate-400 uppercase font-semibold">Баланс аккаунта</div>
+            <div className="text-sm text-slate-400 font-semibold">Баланс аккаунта</div>
             <div className="text-lg font-bold text-white font-mono mt-0.5">
               {profile?.balance ? profile.balance.toLocaleString('ru-RU') : '5 000'} ₽
             </div>
           </div>
           <div className="p-3 rounded-2xl bg-white/[0.02] border border-white/5">
-            <div className="text-[11px] text-slate-400 uppercase font-semibold">Реферальные бонусы</div>
-            <div className="text-lg font-bold text-emerald-400 font-mono mt-0.5">
+            <div className="text-sm text-slate-400 font-semibold">Реферальные бонусы</div>
+            <div className="text-lg font-bold text-amber-400 font-mono mt-0.5">
               {stats?.rewardBalance ? stats.rewardBalance.toLocaleString('ru-RU') : '0'} ₽
             </div>
           </div>
           <div className="p-3 rounded-2xl bg-white/[0.02] border border-white/5">
-            <div className="text-[11px] text-slate-400 uppercase font-semibold">Приглашено людей</div>
+            <div className="text-sm text-slate-400 font-semibold">Приглашено людей</div>
             <div className="text-lg font-bold text-amber-300 font-mono mt-0.5">
               {stats?.totalInvited ?? 0} чел.
             </div>
           </div>
           <div className="p-3 rounded-2xl bg-white/[0.02] border border-white/5">
-            <div className="text-[11px] text-slate-400 uppercase font-semibold">Статус аккаунта</div>
-            <div className="text-lg font-bold text-emerald-400 font-mono mt-0.5 uppercase text-sm flex items-center gap-1.5 pt-1">
-              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+            <div className="text-sm text-slate-400 font-semibold">Статус аккаунта</div>
+            <div className="text-lg font-bold text-amber-400 font-mono mt-0.5 text-sm flex items-center gap-1.5 pt-1">
+              <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
               {profile?.status || 'ACTIVE'}
             </div>
           </div>
@@ -184,7 +184,7 @@ export const ReferralDashboard: React.FC = () => {
             </div>
             <div>
               <h3 className="text-lg font-bold text-white">Реферальная программа SAV AI</h3>
-              <p className="text-xs text-slate-300">Получайте +500 ₽ за каждого приглашенного пользователя</p>
+              <p className="text-sm text-slate-300">Получайте +500 ₽ за каждого приглашенного пользователя</p>
             </div>
           </div>
         </div>
@@ -192,19 +192,19 @@ export const ReferralDashboard: React.FC = () => {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {/* Mini App Link */}
           <div className="p-4 rounded-2xl bg-black/40 border border-white/10 space-y-2">
-            <div className="flex items-center justify-between text-xs">
+            <div className="flex items-center justify-between text-sm">
               <span className="font-semibold text-amber-300">Прямая ссылка на Mini App:</span>
-              <span className="text-[10px] text-slate-400">Telegram WebApp</span>
+              <span className="text-sm text-slate-400">Telegram WebApp</span>
             </div>
             <div className="flex items-center gap-2">
               <input
                 readOnly
                 value={stats?.miniAppLink || `https://t.me/SAVPartnerBot/app?startapp=ref_${profile?.telegram_id || 'me'}`}
-                className="w-full bg-white/5 border border-white/10 px-3 py-2 rounded-xl text-xs font-mono text-slate-300 select-all outline-none"
+                className="w-full bg-white/5 border border-white/10 px-3 py-2 rounded-xl text-sm font-mono text-slate-300 select-all outline-none"
               />
               <button
                 onClick={() => copyToClipboard(stats?.miniAppLink || '', 'miniapp')}
-                className="px-3 py-2 bg-amber-400 hover:bg-amber-300 text-black rounded-xl font-bold text-xs flex items-center gap-1 shrink-0 transition-all"
+                className="px-3 py-2 bg-amber-400 hover:bg-amber-300 text-black rounded-xl font-bold text-sm flex items-center gap-1 shrink-0 transition-all"
               >
                 {copiedLink === 'miniapp' ? <Check size={14} /> : <Copy size={14} />}
                 {copiedLink === 'miniapp' ? 'Скопировано' : 'Копировать'}
@@ -214,19 +214,19 @@ export const ReferralDashboard: React.FC = () => {
 
           {/* Bot Direct Link */}
           <div className="p-4 rounded-2xl bg-black/40 border border-white/10 space-y-2">
-            <div className="flex items-center justify-between text-xs">
+            <div className="flex items-center justify-between text-sm">
               <span className="font-semibold text-slate-300">Ссылка на запуск Telegram Бота:</span>
-              <span className="text-[10px] text-slate-400">Стандартный диалог</span>
+              <span className="text-sm text-slate-400">Стандартный диалог</span>
             </div>
             <div className="flex items-center gap-2">
               <input
                 readOnly
                 value={stats?.referralLink || `https://t.me/SAVPartnerBot?start=ref_${profile?.telegram_id || 'me'}`}
-                className="w-full bg-white/5 border border-white/10 px-3 py-2 rounded-xl text-xs font-mono text-slate-300 select-all outline-none"
+                className="w-full bg-white/5 border border-white/10 px-3 py-2 rounded-xl text-sm font-mono text-slate-300 select-all outline-none"
               />
               <button
                 onClick={() => copyToClipboard(stats?.referralLink || '', 'bot')}
-                className="px-3 py-2 bg-white/10 hover:bg-white/20 text-white border border-white/15 rounded-xl font-bold text-xs flex items-center gap-1 shrink-0 transition-all"
+                className="px-3 py-2 bg-white/10 hover:bg-white/20 text-white border border-white/15 rounded-xl font-bold text-sm flex items-center gap-1 shrink-0 transition-all"
               >
                 {copiedLink === 'bot' ? <Check size={14} /> : <Copy size={14} />}
                 {copiedLink === 'bot' ? 'Скопировано' : 'Копировать'}
@@ -237,14 +237,14 @@ export const ReferralDashboard: React.FC = () => {
 
         {/* Referrer Info Banner (If invited by someone) */}
         {stats?.referrerInfo && (
-          <div className="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-between gap-3 text-xs text-amber-200">
+          <div className="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-between gap-3 text-sm text-amber-200">
             <div className="flex items-center gap-2">
               <Trophy size={16} className="text-amber-400 shrink-0" />
               <span>
                 Вас пригласил эксперт: <strong className="text-white">{stats.referrerInfo.full_name || `@${stats.referrerInfo.username}`}</strong>
               </span>
             </div>
-            <span className="px-2 py-0.5 rounded-full bg-amber-400/20 text-amber-300 font-mono text-[10px]">
+            <span className="px-2 py-0.5 rounded-full bg-amber-400/20 text-amber-300 font-mono text-sm">
               Партнёр SAV AI
             </span>
           </div>
@@ -258,22 +258,22 @@ export const ReferralDashboard: React.FC = () => {
             <Users size={18} className="text-amber-400" />
             <h3 className="text-base font-bold text-white">Список приглашённых партнёров</h3>
           </div>
-          <span className="text-xs text-slate-400 font-mono">Всего: {stats?.invitedUsers?.length || 0}</span>
+          <span className="text-sm text-slate-400 font-mono">Всего: {stats?.invitedUsers?.length || 0}</span>
         </div>
 
         {loading ? (
-          <div className="py-8 text-center text-xs text-slate-400 animate-pulse">Загрузка данных реферальной сети...</div>
+          <div className="py-8 text-center text-sm text-slate-400 animate-pulse">Загрузка данных реферальной сети...</div>
         ) : !stats?.invitedUsers || stats.invitedUsers.length === 0 ? (
           <div className="py-8 text-center space-y-2">
             <div className="w-12 h-12 rounded-full bg-white/5 flex items-center justify-center mx-auto text-slate-500">
               <Users size={20} />
             </div>
-            <p className="text-xs text-slate-400">У вас пока нет приглашённых пользователей.</p>
-            <p className="text-[11px] text-slate-500">Поделитесь реферальной ссылкой выше, чтобы получать бонусы и накапливать баланс.</p>
+            <p className="text-sm text-slate-400">У вас пока нет приглашённых пользователей.</p>
+            <p className="text-sm text-slate-500">Поделитесь реферальной ссылкой выше, чтобы получать бонусы и накапливать баланс.</p>
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
+            <table className="w-full text-left text-sm">
               <thead>
                 <tr className="border-b border-white/10 text-slate-400 font-semibold">
                   <th className="pb-3">Пользователь</th>
@@ -287,7 +287,7 @@ export const ReferralDashboard: React.FC = () => {
                 {stats.invitedUsers.map((u) => (
                   <tr key={u.id} className="hover:bg-white/[0.02] transition-colors">
                     <td className="py-3 font-medium text-white flex items-center gap-2">
-                      <div className="w-6 h-6 rounded-full bg-amber-400/20 text-amber-300 flex items-center justify-center font-bold text-[10px]">
+                      <div className="w-6 h-6 rounded-full bg-amber-400/20 text-amber-300 flex items-center justify-center font-bold text-sm">
                         {(u.first_name || u.full_name || 'U')[0]}
                       </div>
                       <span>{u.full_name || u.first_name || 'Пользователь'}</span>
@@ -296,14 +296,14 @@ export const ReferralDashboard: React.FC = () => {
                       {u.username ? `@${u.username}` : `tg:${u.telegram_id}`}
                     </td>
                     <td className="py-3">
-                      <span className="px-2 py-0.5 rounded-full bg-white/5 border border-white/10 text-slate-300 text-[10px]">
+                      <span className="px-2 py-0.5 rounded-full bg-white/5 border border-white/10 text-slate-300 text-sm">
                         {u.role || 'RESIDENT'}
                       </span>
                     </td>
-                    <td className="py-3 text-slate-400 font-mono text-[11px]">
+                    <td className="py-3 text-slate-400 font-mono text-sm">
                       {u.created_at ? new Date(u.created_at).toLocaleDateString('ru-RU') : '—'}
                     </td>
-                    <td className="py-3 text-right font-bold text-emerald-400 font-mono">
+                    <td className="py-3 text-right font-bold text-amber-400 font-mono">
                       +500 ₽
                     </td>
                   </tr>

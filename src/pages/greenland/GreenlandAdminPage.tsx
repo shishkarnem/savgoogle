@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { Admin } from '@/components/greenland/Admin';
+import { Admin } from '@/components/greenland/admin/Admin';
 import { ErrorBoundary } from '@/components/common/ErrorBoundary';
 import { CityNode } from '@/types';
 import { CITIES, IMAGES, SHEET_DATA } from '@/greenlandConstants';
+import { DIRECT_ASSETS } from '@/utils/fileStorage';
 import { protalkDb } from '@/integrations/protalk/client';
 
 interface Props {
@@ -29,10 +30,10 @@ const AdminPage: React.FC<Props> = ({
 
   const [internalMapImage, setInternalMapImage] = useState<string>(() => {
     const saved = localStorage.getItem('gl_map_image');
-    if (!saved || saved.includes('ibb.co') || saved.includes('Map-GL2.png') || saved.includes('/file/30/map.jpg')) {
-      return '/file/34/map.jpg';
+    if (!saved || saved.includes('ibb.co') || saved.includes('Map-GL2.png') || saved.includes('/file/')) {
+      return DIRECT_ASSETS.GREENLAND_MAP;
     }
-    return saved || '/file/34/map.jpg';
+    return saved || DIRECT_ASSETS.GREENLAND_MAP;
   });
 
   const [internalAppData, setInternalAppData] = useState<any>(SHEET_DATA);

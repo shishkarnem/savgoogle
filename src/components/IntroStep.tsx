@@ -99,7 +99,7 @@ export const IntroStep: React.FC<IntroStepProps> = ({
           {/* Left Column: Focused Text & Form Input (7 cols on lg) */}
           <div className="lg:col-span-8 space-y-6">
             <div className="space-y-3">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs font-semibold tracking-wider uppercase">
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-300 text-sm font-semibold tracking-wider">
                 <Cpu className="w-3.5 h-3.5 text-amber-400" />
                 Интеллектуальная роботизация предприятий
               </div>
@@ -126,13 +126,13 @@ export const IntroStep: React.FC<IntroStepProps> = ({
 
               {/* Quick Preset Buttons */}
               <div className="flex flex-wrap items-center gap-2 pt-1">
-                <span className="text-xs text-slate-400 font-medium mr-1">Быстрый выбор:</span>
+                <span className="text-sm text-slate-400 font-medium mr-1">Быстрый выбор:</span>
                 {PRESET_PROMPTS.map((tag, idx) => (
                   <button
                     key={idx}
                     type="button"
                     onClick={() => setInputValue && setInputValue(tag)}
-                    className="text-xs px-3 py-1.5 rounded-lg bg-white/5 hover:bg-amber-500/20 border border-white/10 hover:border-amber-500/40 text-slate-300 hover:text-amber-200 transition-all"
+                    className="text-sm px-3 py-1.5 rounded-lg bg-white/5 hover:bg-amber-500/20 border border-white/10 hover:border-amber-500/40 text-slate-300 hover:text-amber-200 transition-all"
                   >
                     {tag}
                   </button>
@@ -161,35 +161,35 @@ export const IntroStep: React.FC<IntroStepProps> = ({
               </div>
               <div>
                 <h4 className="text-sm font-bold text-white">Эффект внедрения</h4>
-                <p className="text-xs text-slate-400">Средние метрики SAV AI</p>
+                <p className="text-sm text-slate-400">Средние метрики SAV AI</p>
               </div>
             </div>
 
             <div className="space-y-3">
               <div className="p-3 rounded-xl bg-white/5 border border-white/10 flex justify-between items-center">
-                <span className="text-xs text-slate-300">Скорость первого ответа</span>
+                <span className="text-sm text-slate-300">Скорость первого ответа</span>
                 <span className="text-sm font-bold text-amber-300">&lt; 3 сек</span>
               </div>
 
               <div className="p-3 rounded-xl bg-white/5 border border-white/10 flex justify-between items-center">
-                <span className="text-xs text-slate-300">Рост конверсии лидов</span>
-                <span className="text-sm font-bold text-emerald-400">+28% - 42%</span>
+                <span className="text-sm text-slate-300">Рост конверсии лидов</span>
+                <span className="text-sm font-bold text-amber-400">+28% - 42%</span>
               </div>
 
               <div className="p-3 rounded-xl bg-white/5 border border-white/10 flex justify-between items-center">
-                <span className="text-xs text-slate-300">Снижение нагрузки на менеджеров</span>
+                <span className="text-sm text-slate-300">Снижение нагрузки на менеджеров</span>
                 <span className="text-sm font-bold text-amber-300">до 70%</span>
               </div>
 
               <div className="p-3 rounded-xl bg-white/5 border border-white/10 flex justify-between items-center">
-                <span className="text-xs text-slate-300">Срок окупаемости</span>
+                <span className="text-sm text-slate-300">Срок окупаемости</span>
                 <span className="text-sm font-bold text-amber-300">от 14 дней</span>
               </div>
             </div>
 
             <button
               onClick={handleCalculator}
-              className="w-full py-2.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/15 hover:border-amber-500/30 text-amber-300 text-xs font-semibold flex items-center justify-center gap-1.5 transition-all"
+              className="w-full py-2.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/15 hover:border-amber-500/30 text-amber-300 text-sm font-semibold flex items-center justify-center gap-1.5 transition-all"
             >
               <Calculator className="w-3.5 h-3.5" />
               <span>Открыть калькулятор отделов</span>
@@ -300,19 +300,19 @@ export const IntroStep: React.FC<IntroStepProps> = ({
       >
         <div className="space-y-1">
           <div className="text-xl md:text-2xl font-bold text-white">&lt; 3 сек</div>
-          <div className="text-xs text-slate-400">Скорость отклика ИИ</div>
+          <div className="text-sm text-slate-400">Скорость отклика ИИ</div>
         </div>
         <div className="space-y-1">
           <div className="text-xl md:text-2xl font-bold text-amber-300">24 / 7</div>
-          <div className="text-xs text-slate-400">Круглосуточная работа</div>
+          <div className="text-sm text-slate-400">Круглосуточная работа</div>
         </div>
         <div className="space-y-1">
           <div className="text-xl md:text-2xl font-bold text-white">100%</div>
-          <div className="text-xs text-slate-400">Синхронизация с CRM и 1С</div>
+          <div className="text-sm text-slate-400">Синхронизация с CRM и 1С</div>
         </div>
         <div className="space-y-1">
           <div className="text-xl md:text-2xl font-bold text-amber-300">от 24 ч</div>
-          <div className="text-xs text-slate-400">Срок запуска под ключ</div>
+          <div className="text-sm text-slate-400">Срок запуска под ключ</div>
         </div>
       </motion.div>
     </motion.div>

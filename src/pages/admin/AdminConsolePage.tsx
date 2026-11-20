@@ -22,7 +22,7 @@ export const AdminConsolePage: React.FC = () => {
   const [history, setHistory] = useState<string[]>([
     'SELECT relname as name FROM pg_stat_user_tables ORDER BY relname ASC;',
     'SELECT * FROM marketplace_products LIMIT 10;',
-    'SELECT * FROM audit_logs ORDER BY id DESC LIMIT 10;',
+    'SELECT * FROM system_logs ORDER BY created_at DESC LIMIT 10;',
     'SELECT count(*) as total_users FROM users;'
   ]);
 
@@ -30,7 +30,7 @@ export const AdminConsolePage: React.FC = () => {
     { label: 'Все таблицы BD ProTalk', query: 'SELECT relname as name FROM pg_stat_user_tables ORDER BY relname ASC;' },
     { label: '10 товаров маркетплейса', query: 'SELECT id, name, category, price FROM marketplace_products LIMIT 10;' },
     { label: 'Структура таблицы users', query: 'SELECT column_name, data_type FROM information_schema.columns WHERE table_name = \'users\';' },
-    { label: 'Свежие логи аудита', query: 'SELECT * FROM audit_logs ORDER BY id DESC LIMIT 15;' },
+    { label: 'Свежие системные логи', query: 'SELECT * FROM system_logs ORDER BY created_at DESC LIMIT 15;' },
     { label: 'Количество записей по таблицам', query: 'SELECT relname as tbl, n_live_tup as cnt FROM pg_stat_user_tables ORDER BY relname ASC;' }
   ];
 
@@ -53,9 +53,10 @@ export const AdminConsolePage: React.FC = () => {
       setExecutionTime(Math.round(endTime - startTime));
 
       if (data.success) {
-        setResults(data.rows || []);
-        if (data.rows && data.rows.length > 0) {
-          setColumns(Object.keys(data.rows[0]));
+        const rows = data.rows || data.data || [];
+        setResults(rows);
+        if (rows.length > 0) {
+          setColumns(Object.keys(rows[0]));
         }
         // Add to history if unique
         if (!history.includes(sql.trim())) {
@@ -221,7 +222,7 @@ export const AdminConsolePage: React.FC = () => {
                   className="w-full text-left p-2.5 rounded-xl border border-white/10 bg-black/20 hover:border-amber-400/30 text-white/80 hover:text-white transition-all text-sm"
                 >
                   <div className="font-medium text-white text-sm">{snip.label}</div>
-                  <div className="font-mono text-white/40 text-xs truncate mt-0.5">{snip.query}</div>
+                  <div className="font-mono text-white/40 text-sm truncate mt-0.5">{snip.query}</div>
                 </button>
               ))}
             </div>
@@ -238,7 +239,7 @@ export const AdminConsolePage: React.FC = () => {
                 <button
                   key={idx}
                   onClick={() => setSql(hist)}
-                  className="w-full text-left p-2.5 rounded-xl border border-white/10 bg-black/20 hover:border-amber-400/30 text-white/70 hover:text-amber-200 transition-all font-mono text-xs truncate"
+                  className="w-full text-left p-2.5 rounded-xl border border-white/10 bg-black/20 hover:border-amber-400/30 text-white/70 hover:text-amber-200 transition-all font-mono text-sm truncate"
                 >
                   {hist}
                 </button>

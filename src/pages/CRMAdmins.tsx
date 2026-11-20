@@ -45,6 +45,7 @@ import {
 import { useNavigate } from 'react-router-dom';
 import { format } from 'date-fns';
 import { ru } from 'date-fns/locale';
+import { LiquidConfirmDialog } from '@/components/common/LiquidConfirmDialog';
 
 type AccessLevel = 'viewer' | 'editor' | 'admin';
 
@@ -64,15 +65,15 @@ const accessLevelLabels: Record<AccessLevel, string> = {
 };
 
 const accessLevelColors: Record<AccessLevel, string> = {
-  viewer: 'bg-blue-500/20 text-blue-400 border-blue-500/30',
-  editor: 'bg-amber-500/20 text-amber-400 border-amber-500/30',
-  admin: 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30',
+  viewer: 'bg-white/10 text-white/85 border-white/25',
+  editor: 'bg-amber-500/20 text-amber-300 border-amber-400/40',
+  admin: 'bg-amber-400/25 text-amber-200 border-amber-300/60',
 };
 
 const accessLevelIcons: Record<AccessLevel, React.ReactNode> = {
-  viewer: <Eye className="w-3 h-3" />,
-  editor: <Edit3 className="w-3 h-3" />,
-  admin: <Crown className="w-3 h-3" />,
+  viewer: <Eye className="w-3.5 h-3.5" />,
+  editor: <Edit3 className="w-3.5 h-3.5" />,
+  admin: <Crown className="w-3.5 h-3.5" />,
 };
 
 export default function CRMAdmins() {
@@ -85,6 +86,7 @@ export default function CRMAdmins() {
   const [newTelegramId, setNewTelegramId] = useState('');
   const [newName, setNewName] = useState('');
   const [newAccessLevel, setNewAccessLevel] = useState<AccessLevel>('viewer');
+  const [deleteAdminId, setDeleteAdminId] = useState<string | null>(null);
 
   // Fetch admins
   const { data: admins, isLoading } = useQuery({
@@ -331,10 +333,10 @@ export default function CRMAdmins() {
 
         {/* Access levels info */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
-          <div className="steampunk-border bg-blue-500/10 border-blue-500/20 p-4">
+          <div className="steampunk-border bg-white/[0.04] border-white/25 p-4">
             <div className="flex items-center gap-2 mb-2">
-              <Eye className="w-5 h-5 text-blue-400" />
-              <span className="font-medium text-blue-400">Просмотр</span>
+              <Eye className="w-5 h-5 text-white/90" />
+              <span className="font-medium text-white">Просмотр</span>
             </div>
             <p className="text-sm text-muted-foreground">
               Просмотр клиентов и данных без возможности редактирования
@@ -349,10 +351,10 @@ export default function CRMAdmins() {
               Редактирование данных клиентов и отправка сообщений
             </p>
           </div>
-          <div className="steampunk-border bg-emerald-500/10 border-emerald-500/20 p-4">
+          <div className="steampunk-border bg-amber-500/10 border-amber-500/20 p-4">
             <div className="flex items-center gap-2 mb-2">
-              <Crown className="w-5 h-5 text-emerald-400" />
-              <span className="font-medium text-emerald-400">Администратор</span>
+              <Crown className="w-5 h-5 text-amber-400" />
+              <span className="font-medium text-amber-400">Администратор</span>
             </div>
             <p className="text-sm text-muted-foreground">
               Полный доступ включая управление другими администраторами
@@ -432,12 +434,8 @@ export default function CRMAdmins() {
                       <Button
                         variant="ghost"
                         size="icon"
-                        className="text-red-400 hover:text-red-300 hover:bg-red-500/10"
-                        onClick={() => {
-                          if (confirm('Удалить этого администратора?')) {
-                            deleteAdminMutation.mutate(admin.id);
-                          }
-                        }}
+                        className="text-amber-300 hover:text-amber-200 hover:bg-amber-500/15"
+                        onClick={() => setDeleteAdminId(admin.id)}
                         disabled={admin.telegram_id === 169262990} // Protect super admin
                       >
                         <Trash2 className="w-4 h-4" />
@@ -450,6 +448,20 @@ export default function CRMAdmins() {
           )}
         </div>
       </div>
+
+      <LiquidConfirmDialog
+        open={Boolean(deleteAdminId)}
+        title="Удаление администратора"
+        message="Удалить этого администратора из списка доступа CRM?"
+        confirmLabel="Удалить"
+        onConfirm={() => {
+          if (deleteAdminId) {
+            deleteAdminMutation.mutate(deleteAdminId);
+          }
+          setDeleteAdminId(null);
+        }}
+        onCancel={() => setDeleteAdminId(null)}
+      />
     </div>
   );
 }

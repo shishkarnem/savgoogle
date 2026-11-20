@@ -1,6 +1,6 @@
 import React from 'react';
 import { SystemAdminLayout } from './SystemAdminLayout';
-import { MemeAutopilotManager } from '@/components/crm/MemeAutopilotManager';
+import { MemeAutopilotManager } from '@/components/crm/autopilot/MemeAutopilotManager';
 
 export const AdminAutopilotPage: React.FC = () => {
   return (

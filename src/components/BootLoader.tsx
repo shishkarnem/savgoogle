@@ -1,11 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { InterlockingGears } from './InterlockingGears';
 import { RealisticSmokeBackdrop } from './RealisticSmokeBackdrop';
+import { DIRECT_ASSETS } from '../utils/fileStorage';
 
-const PC_BACKGROUND_URL = '/file/9/steamcity.png';
-const MOBILE_BACKGROUND_URL = '/file/10/steamcitymobile.png';
-const OFFICIAL_LOGO_URL = '/file/16/logo.png';
-const PARTNER_GERB_URL = '/file/36/gerb.png';
+const PC_BACKGROUND_URL = DIRECT_ASSETS.STEAM_CITY_POSTER;
+const MOBILE_BACKGROUND_URL = DIRECT_ASSETS.STEAM_MOBILE_POSTER;
+const OFFICIAL_LOGO_URL = DIRECT_ASSETS.LOGO;
+const PARTNER_GERB_URL = DIRECT_ASSETS.GREENLAND_GERB;
 
 interface BootLoaderProps {
   bootProgress: number;

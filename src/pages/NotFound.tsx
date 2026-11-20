@@ -59,10 +59,10 @@ const NotFound: React.FC = () => {
               </div>
 
               <div className="flex items-center justify-center gap-3 mb-2">
-                <span className="text-xs font-mono px-3 py-1 rounded-full bg-amber-400/15 text-amber-200 border border-amber-400/30">
+                <span className="text-sm font-mono px-3 py-1 rounded-full bg-amber-400/15 text-amber-200 border border-amber-400/30">
                   ошибка 404
                 </span>
-                <span className="text-xs font-mono px-3 py-1 rounded-full bg-white/10 text-zinc-200 border border-white/15">
+                <span className="text-sm font-mono px-3 py-1 rounded-full bg-white/10 text-zinc-200 border border-white/15">
                   page not found
                 </span>
               </div>
@@ -76,7 +76,7 @@ const NotFound: React.FC = () => {
               </p>
 
               {location.pathname && (
-                <div className="mt-3 inline-block px-3.5 py-1.5 rounded-xl bg-black/40 border border-amber-400/20 text-xs font-mono text-amber-300/85 break-all max-w-full">
+                <div className="mt-3 inline-block px-3.5 py-1.5 rounded-xl bg-black/40 border border-amber-400/20 text-sm font-mono text-amber-300/85 break-all max-w-full">
                   Путь: {location.pathname}
                 </div>
               )}
@@ -84,17 +84,17 @@ const NotFound: React.FC = () => {
 
             {/* Блок возможных причин ошибки */}
             <div className="relative z-10 mb-8 space-y-3">
-              <div className="text-xs sm:text-sm font-semibold text-amber-200 flex items-center gap-2 mb-2">
+              <div className="text-sm sm:text-sm font-semibold text-amber-200 flex items-center gap-2 mb-2">
                 <AlertTriangle className="w-4 h-4 text-amber-300 shrink-0" />
                 <span>Возможные причины ошибки:</span>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs sm:text-sm">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm sm:text-sm">
                 <div className="p-3.5 rounded-2xl bg-black/35 border border-white/10 flex items-start gap-2.5">
                   <FileQuestion className="w-4 h-4 text-amber-300 mt-0.5 shrink-0" />
                   <div>
                     <span className="font-medium text-white block">Опечатка в URL-адресе</span>
-                    <span className="text-zinc-300 text-xs leading-relaxed">
+                    <span className="text-zinc-300 text-sm leading-relaxed">
                       Проверьте правильность написания символов в адресной строке браузера.
                     </span>
                   </div>
@@ -104,7 +104,7 @@ const NotFound: React.FC = () => {
                   <Search className="w-4 h-4 text-amber-300 mt-0.5 shrink-0" />
                   <div>
                     <span className="font-medium text-white block">Устаревшая ссылка</span>
-                    <span className="text-zinc-300 text-xs leading-relaxed">
+                    <span className="text-zinc-300 text-sm leading-relaxed">
                       Раздел мог быть обновлен, объединен или перемещен на новый маршрут.
                     </span>
                   </div>
@@ -114,7 +114,7 @@ const NotFound: React.FC = () => {
                   <Layers className="w-4 h-4 text-amber-300 mt-0.5 shrink-0" />
                   <div>
                     <span className="font-medium text-white block">Ограничение доступа</span>
-                    <span className="text-zinc-300 text-xs leading-relaxed">
+                    <span className="text-zinc-300 text-sm leading-relaxed">
                       Для некоторых разделов может потребоваться вход через Telegram или авторизация.
                     </span>
                   </div>
@@ -124,7 +124,7 @@ const NotFound: React.FC = () => {
                   <Sparkles className="w-4 h-4 text-amber-300 mt-0.5 shrink-0" />
                   <div>
                     <span className="font-medium text-white block">Обновление платформы</span>
-                    <span className="text-zinc-300 text-xs leading-relaxed">
+                    <span className="text-zinc-300 text-sm leading-relaxed">
                       Интерфейс экосистемы активно развивается, часть ссылок синхронизируется.
                     </span>
                   </div>

@@ -76,6 +76,12 @@ const ExpertCard: React.FC<ExpertCardProps> = ({
     }
   };
 
+  const [imgFailed, setImgFailed] = React.useState(false);
+
+  React.useEffect(() => {
+    setImgFailed(false);
+  }, [expert.id, expert.photo_url]);
+
   const greetingStr = expert.greeting ? expert.greeting.trim() : '';
   const pseudoStr = expert.pseudonym ? expert.pseudonym.trim() : '';
   const displayName = greetingStr ? `${greetingStr} ${pseudoStr}` : (pseudoStr || 'Эксперт платформы');
@@ -115,17 +121,19 @@ const ExpertCard: React.FC<ExpertCardProps> = ({
           {/* Left Column: Photo, Name & Match Score */}
           <div className="md:col-span-5 flex flex-col">
             {expert.matchScore && (
-              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-400/20 border border-amber-300/40 text-amber-200 text-sm font-bold shadow-[0_0_14px_rgba(251,191,36,0.25)] mb-3 self-start">
-                <Sparkles className="w-3.5 h-3.5 text-amber-300" />
-                <span>{expert.matchScore}% совпадение • Рекомендация нейросети</span>
+              <div className="inline-flex items-center gap-1.5 text-amber-200 text-sm font-semibold mb-3 self-start">
+                <Sparkles className="w-4 h-4 text-amber-300 shrink-0" />
+                <span>{expert.matchScore}% совпадение · Рекомендация нейросети</span>
               </div>
             )}
 
-            {expert.photo_url ? (
+            {expert.photo_url && !imgFailed ? (
               <div className="relative mb-4 rounded-2xl overflow-hidden border border-amber-400/35 aspect-video md:aspect-[4/4.5] shadow-xl bg-black/50">
                 <img 
                   src={expert.photo_url} 
                   alt={displayName}
+                  referrerPolicy="no-referrer"
+                  onError={() => setImgFailed(true)}
                   className="w-full h-full object-cover"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 to-transparent" />
@@ -141,7 +149,7 @@ const ExpertCard: React.FC<ExpertCardProps> = ({
                 </div>
               </div>
             ) : (
-              <div className="mb-4 p-5 rounded-2xl bg-black/40 border border-amber-400/30">
+              <div className="mb-4 p-5 rounded-2xl bg-black/45 border border-amber-400/35">
                 <h3 className="text-2xl md:text-3xl font-bold bg-gradient-to-r from-amber-100 via-yellow-200 to-amber-300 bg-clip-text text-transparent">
                   {displayName}
                 </h3>
@@ -160,7 +168,7 @@ const ExpertCard: React.FC<ExpertCardProps> = ({
             {expert.matchReason && (
               <div className="p-4 sm:p-5 rounded-2xl bg-black/60 border border-amber-400/40 backdrop-blur-xl relative overflow-hidden shadow-inner">
                 <div className="flex items-center gap-2 mb-2">
-                  <Sparkles className="w-4 h-4 text-amber-300" />
+                  <Sparkles className="w-4 h-4 text-amber-300 shrink-0" />
                   <span className="text-sm font-bold bg-gradient-to-r from-amber-200 via-yellow-200 to-amber-300 bg-clip-text text-transparent">
                     Обоснование подбора от нейросети SAV AI:
                   </span>
@@ -210,11 +218,13 @@ const ExpertCard: React.FC<ExpertCardProps> = ({
         /* Compact layout for 3D carousel side cards */
         <div className="relative z-10 flex flex-col h-full justify-start space-y-3">
           <div>
-            {expert.photo_url ? (
+            {expert.photo_url && !imgFailed ? (
               <div className="relative mb-3 rounded-2xl overflow-hidden border border-amber-400/30 aspect-video shadow-md bg-black/40">
                 <img 
                   src={expert.photo_url} 
                   alt={displayName}
+                  referrerPolicy="no-referrer"
+                  onError={() => setImgFailed(true)}
                   className="w-full h-full object-cover"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-transparent" />
@@ -223,7 +233,7 @@ const ExpertCard: React.FC<ExpertCardProps> = ({
                     {displayName}
                   </h3>
                   {expert.matchScore && (
-                    <span className="text-xs text-amber-300 font-semibold">
+                    <span className="text-sm text-amber-300 font-semibold">
                       {expert.matchScore}% совпадение
                     </span>
                   )}
@@ -255,43 +265,64 @@ const ExpertCard: React.FC<ExpertCardProps> = ({
         </div>
       )}
 
-      {/* Action Buttons */}
+      {/* Explicit Action Buttons on Card */}
       {showActions && onAction && (
-        <div className={`relative z-10 flex items-center justify-center gap-3.5 ${compact ? 'mt-3 pt-2' : 'mt-4 pt-3'} border-t border-amber-400/20`}>
+        <div
+          onPointerDown={(e) => e.stopPropagation()}
+          className={`relative z-40 border-t border-white/15 ${
+            compact
+              ? 'mt-3 pt-3 grid grid-cols-3 gap-2'
+              : 'mt-5 pt-4 grid grid-cols-2 sm:flex sm:items-center gap-2.5 sm:gap-3'
+          }`}
+        >
           <motion.button
-            whileHover={{ scale: 1.08 }}
-            whileTap={{ scale: 0.95 }}
+            type="button"
+            whileHover={{ scale: 1.02 }}
+            whileTap={{ scale: 0.97 }}
             onClick={(e) => { e.stopPropagation(); onAction('left'); }}
-            className={`${compact ? 'w-10 h-10' : 'w-12 h-12'} rounded-full bg-white/10 border border-white/25 flex items-center justify-center hover:bg-white/20 transition-all ${
-              currentDirection === 'left' ? 'ring-2 ring-white/60' : ''
-            } cursor-pointer`}
-            title="Пропустить"
+            className={`${
+              compact ? 'min-h-[44px] px-2.5 py-2 text-sm' : 'min-h-[48px] sm:flex-1 px-4 py-2.5 text-sm sm:text-base font-semibold'
+            } rounded-2xl bg-gradient-to-r from-white/10 via-white/5 to-white/10 hover:from-white/15 hover:to-white/15 border border-white/25 text-white flex items-center justify-center gap-2 transition-all cursor-pointer ${
+              currentDirection === 'left' ? 'ring-2 ring-white/50' : ''
+            }`}
+            title="Пропустить эксперта"
           >
-            <ThumbsDown className="text-zinc-200" size={compact ? 16 : 20} />
+            <ThumbsDown className="text-white/85 shrink-0" size={compact ? 16 : 18} />
+            <span className="truncate">Пропустить</span>
           </motion.button>
 
           <motion.button
-            whileHover={{ scale: 1.08 }}
-            whileTap={{ scale: 0.95 }}
+            type="button"
+            whileHover={{ scale: 1.02 }}
+            whileTap={{ scale: 0.97 }}
             onClick={(e) => { e.stopPropagation(); onAction('down'); }}
-            className={`${compact ? 'w-8 h-8' : 'w-10 h-10'} rounded-full bg-amber-400/15 border border-amber-400/35 flex items-center justify-center hover:bg-amber-400/25 transition-all ${
-              currentDirection === 'down' ? 'ring-2 ring-amber-300' : ''
-            } cursor-pointer`}
-            title="Отложить"
+            className={`${
+              compact ? 'min-h-[44px] px-2.5 py-2 text-sm' : 'col-span-2 sm:col-span-1 order-3 sm:order-2 min-h-[48px] px-4 py-2.5 text-sm sm:text-base font-medium'
+            } rounded-2xl bg-black/45 hover:bg-amber-400/10 border border-white/20 hover:border-amber-300/45 text-white/90 flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+              currentDirection === 'down' ? 'ring-2 ring-amber-300/60' : ''
+            }`}
+            title="Отложить на потом"
           >
-            <ChevronDown className="text-amber-200" size={compact ? 14 : 18} />
+            <ChevronDown className="text-amber-200 shrink-0" size={compact ? 16 : 18} />
+            <span className="truncate">Отложить</span>
           </motion.button>
 
           <motion.button
-            whileHover={{ scale: 1.08 }}
-            whileTap={{ scale: 0.95 }}
+            type="button"
+            whileHover={{ scale: 1.02 }}
+            whileTap={{ scale: 0.97 }}
             onClick={(e) => { e.stopPropagation(); onAction('right'); }}
-            className={`${compact ? 'w-10 h-10' : 'w-12 h-12'} rounded-full bg-amber-400/25 border border-amber-400/60 flex items-center justify-center hover:bg-amber-400/35 transition-all shadow-[0_0_12px_rgba(231,199,104,0.35)] ${
+            className={`${
+              compact ? 'min-h-[44px] px-2.5 py-2 text-sm font-semibold' : 'order-2 sm:order-3 min-h-[48px] sm:flex-1 px-5 py-2.5 text-sm sm:text-base font-bold'
+            } rounded-2xl bg-gradient-to-r from-amber-400/25 via-yellow-300/30 to-amber-400/25 hover:from-amber-400/35 hover:to-amber-400/35 border border-amber-300/65 flex items-center justify-center gap-2 transition-all shadow-[0_0_20px_rgba(231,199,104,0.22)] cursor-pointer ${
               currentDirection === 'right' ? 'ring-2 ring-amber-300' : ''
-            } cursor-pointer`}
-            title="Выбрать"
+            }`}
+            title="Выбрать эксперта"
           >
-            <Heart className="text-amber-300" size={compact ? 16 : 20} />
+            <Heart className="text-amber-300 shrink-0" size={compact ? 16 : 18} />
+            <span className="bg-gradient-to-r from-amber-100 via-yellow-200 to-amber-300 bg-clip-text text-transparent truncate">
+              Выбрать
+            </span>
           </motion.button>
         </div>
       )}

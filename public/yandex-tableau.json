@@ -1,0 +1,9 @@
+{
+  "version": "1.0",
+  "api_version": 2,
+  "layout": {
+    "logo": "/icons/favicon/favicon-120x120.png",
+    "color": "#0c0806",
+    "show_title": true
+  }
+}

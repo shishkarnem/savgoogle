@@ -127,7 +127,7 @@ const DraggableCard: React.FC<{
           <div className="flex items-start gap-2.5">
             {visible.some((f) => f.key === 'avatar') && (
               <Avatar className="h-9 w-9 shrink-0 border border-amber-400/30 bg-zinc-800">
-                <AvatarFallback className="text-xs bg-amber-400/15 text-amber-300 font-bold">
+                <AvatarFallback className="text-sm bg-amber-400/15 text-amber-300 font-bold">
                   {getInitials()}
                 </AvatarFallback>
               </Avatar>
@@ -140,7 +140,7 @@ const DraggableCard: React.FC<{
                 </div>
               </div>
               {client.project_code && (
-                <Badge variant="outline" className="font-mono text-xs mt-1 border-white/15 bg-white/5 text-zinc-300">
+                <Badge variant="outline" className="font-mono text-sm mt-1 border-white/15 bg-white/5 text-zinc-300">
                   {client.project_code}
                 </Badge>
               )}
@@ -150,11 +150,11 @@ const DraggableCard: React.FC<{
           {/* Telegram Status Badge */}
           <div className="pt-0.5">
             {hasTelegram ? (
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs bg-amber-400/10 border border-amber-400/30 text-amber-300">
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-sm bg-amber-400/10 border border-amber-400/30 text-amber-300">
                 Telegram: {cleanTgId}
               </span>
             ) : (
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs bg-zinc-800/80 border border-white/10 text-zinc-400">
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-sm bg-zinc-800/80 border border-white/10 text-zinc-400">
                 <AlertCircle className="w-3 h-3 text-zinc-500" />
                 Telegram не привязан
               </span>
@@ -176,7 +176,7 @@ const DraggableCard: React.FC<{
             })}
 
           {visible.some((f) => f.key === 'tariff') && client.tariff && (
-            <Badge variant="secondary" className="text-xs bg-white/10 border border-white/15 text-zinc-200">
+            <Badge variant="secondary" className="text-sm bg-white/10 border border-white/15 text-zinc-200">
               {client.tariff}
             </Badge>
           )}

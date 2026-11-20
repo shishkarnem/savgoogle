@@ -306,11 +306,11 @@ export const BulkActionsBar: React.FC<BulkActionsBarProps> = ({
             </span>
 
             {canSendBroadcast ? (
-              <span className="px-2.5 py-1 rounded-xl bg-amber-400/10 border border-amber-400/30 text-xs font-medium text-amber-300">
+              <span className="px-2.5 py-1 rounded-xl bg-amber-400/10 border border-amber-400/30 text-sm font-medium text-amber-300">
                 С Telegram: {withTelegram.length}
               </span>
             ) : (
-              <span className="px-2.5 py-1 rounded-xl bg-zinc-800/80 border border-white/15 text-xs text-zinc-400 flex items-center gap-1">
+              <span className="px-2.5 py-1 rounded-xl bg-zinc-800/80 border border-white/15 text-sm text-zinc-400 flex items-center gap-1">
                 <AlertCircle className="w-3.5 h-3.5 text-amber-400" />
                 Нет Telegram ID (рассылка недоступна)
               </span>
@@ -391,7 +391,7 @@ export const BulkActionsBar: React.FC<BulkActionsBarProps> = ({
               Рассылка будет отправлена{' '}
               <strong className="text-amber-300 font-semibold">{withTelegram.length}</strong> клиентам с привязанным Telegram ID.
               {withoutTelegramCount > 0 && (
-                <span className="block mt-1 text-xs text-zinc-400">
+                <span className="block mt-1 text-sm text-zinc-400">
                   {withoutTelegramCount} клиентов без Telegram ID пропущены (рассылка на них невозможна).
                 </span>
               )}
@@ -401,7 +401,7 @@ export const BulkActionsBar: React.FC<BulkActionsBarProps> = ({
           {/* Template selector */}
           {templates && templates.length > 0 && (
             <div className="space-y-1">
-              <Label className="text-xs text-zinc-400 flex items-center gap-1.5">
+              <Label className="text-sm text-zinc-400 flex items-center gap-1.5">
                 <FileText className="w-3.5 h-3.5 text-amber-400" />
                 Готовый шаблон рассылки
               </Label>
@@ -453,12 +453,12 @@ export const BulkActionsBar: React.FC<BulkActionsBarProps> = ({
 
           <div className="flex items-center gap-2.5 pt-1">
             <Switch checked={disableWebPagePreview} onCheckedChange={setDisableWebPagePreview} />
-            <Label className="text-xs text-zinc-300">Отключить предпросмотр ссылок</Label>
+            <Label className="text-sm text-zinc-300">Отключить предпросмотр ссылок</Label>
           </div>
 
           {withTelegram.length > 0 && (
             <div className="space-y-1">
-              <Label className="text-xs text-zinc-400 flex items-center gap-1.5">
+              <Label className="text-sm text-zinc-400 flex items-center gap-1.5">
                 <Eye className="w-3.5 h-3.5 text-amber-400" />
                 Предпросмотр подстановки макросов для клиента
               </Label>
@@ -482,7 +482,7 @@ export const BulkActionsBar: React.FC<BulkActionsBarProps> = ({
           {isProcessing && sendProgress.total > 0 && (
             <div className="space-y-2 p-3.5 rounded-xl bg-white/[0.03] border border-white/10">
               <Progress value={progressPercent} className="h-2.5 bg-zinc-800" />
-              <div className="flex items-center justify-between text-xs text-zinc-300">
+              <div className="flex items-center justify-between text-sm text-zinc-300">
                 <span>Отправлено: {sendProgress.sent - sendProgress.failed} / {sendProgress.total}</span>
                 {sendProgress.failed > 0 && <span>Ошибок: {sendProgress.failed}</span>}
                 <span className="font-semibold text-amber-300">{progressPercent}%</span>

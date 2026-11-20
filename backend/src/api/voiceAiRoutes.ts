@@ -1,5 +1,5 @@
 import { Router, Request, Response } from 'express';
-import { executeQuery, executeRun, getOne, saveDb } from '../db/database';
+import { getOne, runSql } from '../db/database';
 
 export const voiceAiRouter = Router();
 
@@ -10,7 +10,7 @@ const PRO_TALK_BOT_TOKEN = 'kEL1nRZp330QvUrG1KenhRQ2JIynkWLs';
  * 1. ProTalk 2-Step STT Voice Recognition Pipeline
  * Step 1: POST https://file.pro-talk.ru/upload_tmp (FormData, no token)
  * Step 2: GET https://api.pro-talk.ru/api/v1.0/stt_from_widget?url={URL} (no token)
- * Step 3: Automatically record audio in SQLite file_storage (Folder 3: "Голосовые", Owner: 169262990)
+ * Step 3: Automatically record audio in PostgreSQL BD ProTalk file_storage (Folder 3: "Голосовые", Owner: 169262990)
  */
 voiceAiRouter.post(['/api/voice/stt', '/voice/stt', '/api/v1/voice/stt'], async (req: Request, res: Response) => {
   try {
@@ -67,9 +67,10 @@ voiceAiRouter.post(['/api/voice/stt', '/voice/stt', '/api/v1/voice/stt'], async 
     // 4. Step 3: Save file metadata to BD ProTalk file_storage in folder 3 ("Голосовые")
     let savedFileId: number | null = null;
     let fileKey = '';
+    let savedSlug = '';
     try {
       // Ensure folder 3 exists
-      executeRun(`INSERT OR IGNORE INTO file_folders (id, name, color) VALUES (3, 'Голосовые', '#E7C768')`);
+      await runSql(`INSERT INTO file_folders (id, name, color) VALUES (3, 'Голосовые', '#E7C768') ON CONFLICT (id) DO NOTHING`);
 
       const now = new Date();
       const pad = (n: number) => String(n).padStart(2, '0');
@@ -78,19 +79,57 @@ voiceAiRouter.post(['/api/voice/stt', '/voice/stt', '/api/v1/voice/stt'], async 
       const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
       for (let i = 0; i < 8; i++) fileKey += chars.charAt(Math.floor(Math.random() * chars.length));
 
-      const ownerId = uid && /^\d{11}$/.test(String(uid)) ? String(uid) : '169262990';
+      const ownerId = uid && /^\d{6,15}$/.test(String(uid)) ? String(uid) : '169262990';
+      const normalizedFileUrl = String(fileUrl || '').replace(/^https?:\/\/filestore\.pro-talk\.ru\//i, 'https://file.pro-talk.ru/tgf/');
+      const sizeBytes = buffer.length || 0;
+      const sizeFormatted = sizeBytes < 1024 ? `${sizeBytes} B` : sizeBytes < 1048576 ? `${(sizeBytes / 1024).toFixed(1)} KB` : `${(sizeBytes / 1048576).toFixed(2)} MB`;
+      const slug = `${fileKey}.webm`;
+      savedSlug = slug;
 
-      executeRun(`
-        INSERT INTO file_storage (
-          file_key, name, slug, original_url, mime_type, file_size, folder_id, owner_id, description, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, 3, ?, 'Запись голоса с сайта', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-      `, [fileKey, formattedName, `${fileKey}.webm`, fileUrl, mime, buffer.length, ownerId]);
+      const existingVoice = await getOne<any>(
+        'SELECT id, file_key, slug FROM file_storage WHERE url = ? OR original_url = ? LIMIT 1',
+        [normalizedFileUrl, normalizedFileUrl]
+      ).catch(() => null);
 
-      const inserted = await getOne('SELECT id FROM file_storage WHERE file_key = ?', [fileKey]);
-      if (inserted) {
-        savedFileId = inserted.id;
+      if (existingVoice?.id) {
+        savedFileId = Number(existingVoice.id);
+        fileKey = String(existingVoice.file_key || fileKey);
+        savedSlug = String(existingVoice.slug || slug);
+      } else {
+        const voiceInsertSql = `
+          INSERT INTO file_storage (
+            id, file_key, name, filename, slug, url, original_url, mime_type,
+            file_size, size_bytes, size_formatted, preserve_alpha, folder_id, owner_id, description, created_at, updated_at
+          ) VALUES (
+            nextval('file_storage_id_seq'), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, true, 3, ?, 'Запись голоса с сайта', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
+          )
+          ON CONFLICT (url) DO UPDATE SET
+            updated_at = CURRENT_TIMESTAMP
+        `;
+        const voiceInsertParams = [fileKey, formattedName, formattedName, slug, normalizedFileUrl, normalizedFileUrl, mime, sizeBytes, sizeBytes, sizeFormatted, ownerId];
+        try {
+          await runSql(voiceInsertSql, voiceInsertParams);
+        } catch (insErr: any) {
+          const msg = String(insErr?.message || '');
+          if (msg.includes('file_storage_pkey') || /Key \(id\)=/i.test(msg)) {
+            const { syncFileStorageSequence } = await import('../services/galleryStorageService');
+            await syncFileStorageSequence();
+            await runSql(voiceInsertSql, voiceInsertParams);
+          } else {
+            throw insErr;
+          }
+        }
+
+        const inserted = await getOne<any>(
+          'SELECT id, file_key, slug FROM file_storage WHERE file_key = ? OR url = ? LIMIT 1',
+          [fileKey, normalizedFileUrl]
+        );
+        if (inserted?.id) {
+          savedFileId = Number(inserted.id);
+          if (inserted.file_key) fileKey = String(inserted.file_key);
+          if (inserted.slug) savedSlug = String(inserted.slug);
+        }
       }
-      saveDb();
     } catch (dbErr) {
       console.warn('[Voice Save DB Note]:', dbErr);
     }
@@ -102,7 +141,7 @@ voiceAiRouter.post(['/api/voice/stt', '/voice/stt', '/api/v1/voice/stt'], async 
       file_url: fileUrl,
       file_id: savedFileId,
       file_key: fileKey,
-      audio_url: savedFileId ? `/files/${savedFileId}/${fileKey}.webm` : fileUrl
+      audio_url: savedFileId ? `/files/${savedFileId}/${savedSlug || `${fileKey}.webm`}` : fileUrl
     });
   } catch (err: any) {
     console.error('[Voice STT Error]:', err);

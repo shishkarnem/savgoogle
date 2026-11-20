@@ -398,9 +398,9 @@ const AISellerResult: React.FC = () => {
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
                   {/* Segment Selector */}
                   <div className="p-4 bg-black/70 border border-amber-400/25 rounded-2xl text-left backdrop-blur-2xl shadow-[0_8px_24px_rgba(0,0,0,0.6)] flex flex-col justify-between">
-                    <label className="text-xs sm:text-sm text-amber-300 font-mono mb-2 font-medium flex items-center justify-between">
+                    <label className="text-sm sm:text-sm text-amber-300 font-mono mb-2 font-medium flex items-center justify-between">
                       <span>Сегмент рынка</span>
-                      <span className="text-[10px] text-amber-200/60 font-sans">выберите</span>
+                      <span className="text-sm text-amber-200/60 font-sans">выберите</span>
                     </label>
                     <div className="relative">
                       <select
@@ -408,8 +408,8 @@ const AISellerResult: React.FC = () => {
                         onChange={(e) => handleUpdateSegment(e.target.value)}
                         className="w-full bg-black/80 text-white font-bold text-base md:text-lg rounded-xl border border-amber-400/30 px-3.5 py-2.5 pr-8 appearance-none focus:outline-none focus:border-amber-300 transition-all cursor-pointer shadow-inner"
                       >
-                        <option value="B2C" className="bg-[#12141a] text-white">B2C (для физлиц)</option>
-                        <option value="B2B" className="bg-[#12141a] text-white">B2B (для бизнеса)</option>
+                        <option value="B2C" className="bg-[#120d09] text-white">B2C (для физлиц)</option>
+                        <option value="B2B" className="bg-[#120d09] text-white">B2B (для бизнеса)</option>
                       </select>
                       <ChevronDown className="w-4 h-4 text-amber-300 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                     </div>
@@ -417,9 +417,9 @@ const AISellerResult: React.FC = () => {
 
                   {/* Category Selector */}
                   <div className="p-4 bg-black/70 border border-amber-400/25 rounded-2xl text-left backdrop-blur-2xl shadow-[0_8px_24px_rgba(0,0,0,0.6)] flex flex-col justify-between">
-                    <label className="text-xs sm:text-sm text-amber-300 font-mono mb-2 font-medium flex items-center justify-between">
+                    <label className="text-sm sm:text-sm text-amber-300 font-mono mb-2 font-medium flex items-center justify-between">
                       <span>Категория предложения</span>
-                      <span className="text-[10px] text-amber-200/60 font-sans">выберите</span>
+                      <span className="text-sm text-amber-200/60 font-sans">выберите</span>
                     </label>
                     <div className="relative">
                       <select
@@ -427,8 +427,8 @@ const AISellerResult: React.FC = () => {
                         onChange={(e) => handleUpdateCategory(e.target.value)}
                         className="w-full bg-black/80 text-white font-bold text-base md:text-lg rounded-xl border border-amber-400/30 px-3.5 py-2.5 pr-8 appearance-none focus:outline-none focus:border-amber-300 transition-all cursor-pointer shadow-inner"
                       >
-                        <option value="Товары" className="bg-[#12141a] text-white">Товары</option>
-                        <option value="Услуги" className="bg-[#12141a] text-white">Услуги</option>
+                        <option value="Товары" className="bg-[#120d09] text-white">Товары</option>
+                        <option value="Услуги" className="bg-[#120d09] text-white">Услуги</option>
                       </select>
                       <ChevronDown className="w-4 h-4 text-amber-300 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                     </div>
@@ -436,9 +436,9 @@ const AISellerResult: React.FC = () => {
 
                   {/* Sphere Selector */}
                   <div className="p-4 bg-black/70 border border-amber-400/25 rounded-2xl text-left backdrop-blur-2xl shadow-[0_8px_24px_rgba(0,0,0,0.6)] flex flex-col justify-between">
-                    <label className="text-xs sm:text-sm text-amber-300 font-mono mb-2 font-medium flex items-center justify-between">
+                    <label className="text-sm sm:text-sm text-amber-300 font-mono mb-2 font-medium flex items-center justify-between">
                       <span>Сфера бизнеса</span>
-                      <span className="text-[10px] text-amber-200/60 font-sans">выберите</span>
+                      <span className="text-sm text-amber-200/60 font-sans">выберите</span>
                     </label>
                     <div className="relative">
                       <select
@@ -447,7 +447,7 @@ const AISellerResult: React.FC = () => {
                         className="w-full bg-black/80 text-white font-bold text-base md:text-lg rounded-xl border border-amber-400/30 px-3.5 py-2.5 pr-8 appearance-none focus:outline-none focus:border-amber-300 transition-all cursor-pointer shadow-inner truncate"
                       >
                         {sphereOptions.map((sph) => (
-                          <option key={sph} value={sph} className="bg-[#12141a] text-white">
+                          <option key={sph} value={sph} className="bg-[#120d09] text-white">
                             {sph}
                           </option>
                         ))}
@@ -459,7 +459,7 @@ const AISellerResult: React.FC = () => {
 
                 {/* Recommendation Block with Darkening Transparency */}
                 <div className="p-6 md:p-8 bg-black/75 border border-amber-400/35 rounded-2xl text-center mb-8 backdrop-blur-2xl shadow-[0_12px_40px_rgba(0,0,0,0.7)] relative overflow-hidden">
-                  <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-amber-300/30 bg-amber-400/10 text-amber-200 text-xs font-semibold mb-3">
+                  <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-amber-300/30 bg-amber-400/10 text-amber-200 text-sm font-semibold mb-3">
                     <CheckCircle className="w-3.5 h-3.5 text-amber-300" />
                     Оптимальная конфигурация
                   </div>

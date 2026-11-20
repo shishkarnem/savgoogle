@@ -416,15 +416,15 @@ export function MessageConstructorForm({
               {media.map((m) => (
                 <div key={m.id} className="flex items-start gap-2 p-3 bg-muted/30 rounded-lg border">
                   <Select value={m.type} onValueChange={(value: MediaType) => updateMedia(m.id, { type: value })}>
-                    <SelectTrigger className="w-32 h-8 text-xs"><SelectValue /></SelectTrigger>
-                    <SelectContent>{Object.entries(MEDIA_TYPE_LABELS).map(([key, label]) => <SelectItem key={key} value={key} className="text-xs">{label}</SelectItem>)}</SelectContent>
+                    <SelectTrigger className="w-32 h-8 text-sm"><SelectValue /></SelectTrigger>
+                    <SelectContent>{Object.entries(MEDIA_TYPE_LABELS).map(([key, label]) => <SelectItem key={key} value={key} className="text-sm">{label}</SelectItem>)}</SelectContent>
                   </Select>
-                  <Input value={m.url} onChange={(e) => updateMedia(m.id, { url: e.target.value })} placeholder="URL или file_id" className="flex-1 h-8 text-xs" />
+                  <Input value={m.url} onChange={(e) => updateMedia(m.id, { url: e.target.value })} placeholder="URL или file_id" className="flex-1 h-8 text-sm" />
                   <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0" onClick={() => removeMedia(m.id)}><Trash2 className="w-4 h-4 text-destructive" /></Button>
                 </div>
               ))}
             </div>
-            {media.length === 0 && <p className="text-xs text-muted-foreground">Добавьте фото, видео или документы по URL или file_id</p>}
+            {media.length === 0 && <p className="text-sm text-muted-foreground">Добавьте фото, видео или документы по URL или file_id</p>}
           </div>
 
           <Separator />
@@ -452,22 +452,22 @@ export function MessageConstructorForm({
                           {field.enabled && (
                             <div className="ml-7 mt-2 space-y-2">
                               <div className="flex items-center gap-2">
-                                <Label className="text-xs text-muted-foreground w-16">Формат:</Label>
+                                <Label className="text-sm text-muted-foreground w-16">Формат:</Label>
                                 <Select value={field.format} onValueChange={(value: TextFormat) => updateFieldFormat(field.key, value)}>
-                                  <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
-                                  <SelectContent>{Object.entries(FORMAT_LABELS).map(([key, label]) => <SelectItem key={key} value={key} className="text-xs">{label}</SelectItem>)}</SelectContent>
+                                  <SelectTrigger className="h-8 text-sm"><SelectValue /></SelectTrigger>
+                                  <SelectContent>{Object.entries(FORMAT_LABELS).map(([key, label]) => <SelectItem key={key} value={key} className="text-sm">{label}</SelectItem>)}</SelectContent>
                                 </Select>
                               </div>
                               {(field.format === 'inline_button' || field.format === 'inline_button_link') && (
                                 <div className="flex items-center gap-2">
-                                  <Label className="text-xs text-muted-foreground w-16">Текст:</Label>
-                                  <Input value={field.buttonText || ''} onChange={(e) => updateFieldButtonText(field.key, e.target.value)} placeholder="Текст кнопки" className="h-8 text-xs" />
+                                  <Label className="text-sm text-muted-foreground w-16">Текст:</Label>
+                                  <Input value={field.buttonText || ''} onChange={(e) => updateFieldButtonText(field.key, e.target.value)} placeholder="Текст кнопки" className="h-8 text-sm" />
                                 </div>
                               )}
                               {field.format === 'link' && (
                                 <div className="flex items-center gap-2">
-                                  <Label className="text-xs text-muted-foreground w-16">Текст:</Label>
-                                  <Input value={field.linkText || ''} onChange={(e) => updateFieldLinkText(field.key, e.target.value)} placeholder="Текст ссылки" className="h-8 text-xs" />
+                                  <Label className="text-sm text-muted-foreground w-16">Текст:</Label>
+                                  <Input value={field.linkText || ''} onChange={(e) => updateFieldLinkText(field.key, e.target.value)} placeholder="Текст ссылки" className="h-8 text-sm" />
                                 </div>
                               )}
                             </div>
@@ -502,13 +502,13 @@ export function MessageConstructorForm({
           <InlineButtonBuilder rows={inlineButtons} onChange={setInlineButtons} />
           {inlineButtons.length > 0 && (
             <div className="bg-[#1a1a1a] rounded-lg p-3 space-y-1">
-              <Label className="text-xs text-muted-foreground mb-1 block">Превью кнопок:</Label>
+              <Label className="text-sm text-muted-foreground mb-1 block">Превью кнопок:</Label>
               {inlineButtons.map((row) => (
                 <div key={row.id} className="flex gap-1">
                   {row.buttons.map((btn) => (
-                    <div key={btn.id} className={`flex-1 text-center py-1.5 px-2 rounded text-xs truncate ${
-                      btn.style === 'success' ? 'bg-green-500/20 border border-green-500/40 text-green-400' :
-                      btn.style === 'danger' ? 'bg-red-500/20 border border-red-500/40 text-red-400' :
+                    <div key={btn.id} className={`flex-1 text-center py-1.5 px-2 rounded text-sm truncate ${
+                      btn.style === 'success' ? 'bg-amber-500/20 border border-amber-500/40 text-amber-400' :
+                      btn.style === 'danger' ? 'bg-white/10 border border-white/25 text-white/80' :
                       'bg-[#3390ec]/20 border border-[#3390ec]/40 text-[#3390ec]'
                     }`}>
                       {btn.type === 'link' && '🔗 '}{btn.type === 'webapp' && '🌐 '}{btn.text}
@@ -601,7 +601,7 @@ export default function CRMMessageConstructor() {
               <div className="p-1.5 rounded-md bg-primary/10">{s.icon}</div>
               <div className="flex-1 min-w-0">
                 <h3 className="font-semibold text-sm">{s.title}</h3>
-                <p className="text-xs text-muted-foreground truncate">{s.desc}</p>
+                <p className="text-sm text-muted-foreground truncate">{s.desc}</p>
               </div>
               <ChevronDown className={`w-5 h-5 text-muted-foreground transition-transform ${openSection === s.key ? 'rotate-180' : ''}`} />
             </div>
@@ -626,7 +626,7 @@ export default function CRMMessageConstructor() {
             <div className="p-1.5 rounded-md bg-primary/10"><FileText className="w-5 h-5" /></div>
             <div className="flex-1 min-w-0">
               <h3 className="font-semibold text-sm">Сохранённые шаблоны</h3>
-              <p className="text-xs text-muted-foreground">Шаблоны из чата и рассылок ({savedTemplates.length})</p>
+              <p className="text-sm text-muted-foreground">Шаблоны из чата и рассылок ({savedTemplates.length})</p>
             </div>
             <ChevronDown className={`w-5 h-5 text-muted-foreground transition-transform ${openSection === 'saved' ? 'rotate-180' : ''}`} />
           </div>
@@ -649,7 +649,7 @@ export default function CRMMessageConstructor() {
                       <FileText className="w-4 h-4 text-muted-foreground shrink-0" />
                       <div className="flex-1 min-w-0">
                         <span className="text-sm font-medium">{t.name}</span>
-                        <span className="text-[10px] text-muted-foreground ml-2">{t.type}</span>
+                        <span className="text-sm text-muted-foreground ml-2">{t.type}</span>
                       </div>
                       <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0" onClick={(e) => { e.stopPropagation(); deleteTemplate(t.id); }}>
                         <Trash2 className="w-3 h-3 text-destructive" />
@@ -709,7 +709,7 @@ function SavedTemplateEditor({ template, onSaved }: { template: any; onSaved: (t
       <MacroEditor value={macroText} onChange={setMacroText} fields={ALL_CRM_FIELDS} media={media} onMediaChange={setMedia} useMediaCaption={useMediaCaption} onUseMediaCaptionChange={setUseMediaCaption} />
       <div className="flex items-center gap-2">
         <Switch checked={disableWebPagePreview} onCheckedChange={setDisableWebPagePreview} className="scale-75" />
-        <Label className="text-[10px]">Отключить превью ссылок</Label>
+        <Label className="text-sm">Отключить превью ссылок</Label>
       </div>
       <InlineButtonBuilder rows={inlineButtons} onChange={setInlineButtons} />
       <Button onClick={handleSave} disabled={isSaving} className="w-full gap-2" size="sm">

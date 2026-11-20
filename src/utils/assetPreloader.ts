@@ -1,4 +1,4 @@
-import { fetchFileStorage, getStorageFile, getDirectFileUrl } from './fileStorage';
+import { fetchFileStorage, getStorageFile, getDirectFileUrl, DIRECT_ASSETS } from './fileStorage';
 
 /**
  * Asset Preloader Utility
@@ -9,7 +9,7 @@ import { fetchFileStorage, getStorageFile, getDirectFileUrl } from './fileStorag
 export function isSearchEngineBot(): boolean {
   if (typeof window === 'undefined' || !navigator.userAgent) return false;
   const ua = navigator.userAgent.toLowerCase();
-  return /bot|crawler|spider|google|yandex|bing|slurp|duckduck|baidu|gptbot|perplexity|claudebot|headless|lighthouse|facebookexternalhit|telegrambot|twitterbot|whatsapp|vkshare|applebot/i.test(
+  return /bot|crawler|spider|google|google-extended|yandex|yandexbot|bing|slurp|duckduck|baidu|gptbot|oai-searchbot|chatgpt|perplexity|claudebot|claude-web|anthropic|headless|lighthouse|facebookexternalhit|telegrambot|twitterbot|whatsapp|vkshare|vkrobot|applebot|slackbot|discordbot|bytespider|ccbot/i.test(
     ua
   );
 }
@@ -58,11 +58,13 @@ export async function preloadApplicationAssets(
   currentProgress = 10;
   onProgress({ progress: currentProgress, status: nextStatus() });
 
-  // Canonical file storage URLs
-  const logoUrl = '/file/16/logo.png';
-  const videoUrl = isMobile ? '/file/17/steammobile1080mini.mp4' : '/file/18/steamcity1080mini.mp4';
+  // Direct full cloud URLs
+  const logoUrl = getDirectFileUrl(16, DIRECT_ASSETS.LOGO);
+  const videoUrl = isMobile
+    ? getDirectFileUrl(17, DIRECT_ASSETS.STEAM_MOBILE_VIDEO)
+    : getDirectFileUrl(18, DIRECT_ASSETS.STEAM_CITY_VIDEO);
   const modelFile = getStorageFile(12) || getStorageFile('biH5cJqb') || getStorageFile('robot full-optimized.glb');
-  const modelUrl = modelFile?.short_url || modelFile?.original_url || '/file/12';
+  const modelUrl = modelFile?.original_url || getDirectFileUrl(12, DIRECT_ASSETS.MODEL_ROBOT_FULL);
 
   // 2. Preload Logo (10% -> 15%)
   try {
@@ -141,57 +143,20 @@ export async function preloadApplicationAssets(
         if (typeof window !== 'undefined') {
           window.__SAV_MODEL_BLOBS = window.__SAV_MODEL_BLOBS || {};
           window.__SAV_MODEL_BLOBS[modelUrl] = blobUrl;
-          window.__SAV_MODEL_BLOBS['/file/12/robot-full-optimized.glb'] = blobUrl;
-          window.__SAV_MODEL_BLOBS['/file/12'] = blobUrl;
-          window.__SAV_MODEL_BLOBS['/file/biH5cJqb'] = blobUrl;
+          window.__SAV_MODEL_BLOBS[DIRECT_ASSETS.MODEL_ROBOT_FULL] = blobUrl;
+          window.__SAV_MODEL_BLOBS['biH5cJqb'] = blobUrl;
           if (modelFile?.original_url) window.__SAV_MODEL_BLOBS[modelFile.original_url] = blobUrl;
         }
       } catch (_) {}
     }
 
-    // Wait for custom element <model-viewer> definition and pre-warm WebGL compilation
+    // Wait for custom element <model-viewer> registration (blob URL is already cached in memory)
     if (typeof window !== 'undefined' && window.customElements) {
       onProgress({
         progress: 94,
         status: nextStatus(),
       });
       await window.customElements.whenDefined('model-viewer').catch(() => null);
-
-      // Pre-warm the 3D model so WebGL compiles the mesh and textures before loader exits
-      await new Promise<void>((resolve) => {
-        try {
-          const warmViewer = document.createElement('model-viewer') as any;
-          warmViewer.style.position = 'fixed';
-          warmViewer.style.width = '1px';
-          warmViewer.style.height = '1px';
-          warmViewer.style.top = '-9999px';
-          warmViewer.style.left = '-9999px';
-          warmViewer.style.opacity = '0';
-          warmViewer.src =
-            (window.__SAV_MODEL_BLOBS && window.__SAV_MODEL_BLOBS[modelUrl]) || modelUrl;
-          warmViewer.loading = 'eager';
-
-          let finished = false;
-          const onDone = () => {
-            if (!finished) {
-              finished = true;
-              try {
-                if (warmViewer.parentNode) {
-                  warmViewer.parentNode.removeChild(warmViewer);
-                }
-              } catch (_) {}
-              resolve();
-            }
-          };
-
-          warmViewer.addEventListener('load', onDone);
-          warmViewer.addEventListener('error', onDone);
-          setTimeout(onDone, 3000); // 3s maximum warmup wait
-          document.body.appendChild(warmViewer);
-        } catch (_) {
-          resolve();
-        }
-      });
     }
   } catch (modelErr) {
     console.warn('[AssetPreloader] 3D Model preload note:', modelErr);

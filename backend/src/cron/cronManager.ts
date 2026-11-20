@@ -1,8 +1,8 @@
 import cron from 'node-cron';
-import { executeQuery, executeRun, saveDb, getAll } from '../db/database';
+import { getAll, getOne, runSql } from '../db/database';
 import { executeProTalkRun } from '../db/protalk/client';
 import { executeDatabaseBackup } from '../services/databaseBackup';
-import { tickMemeAutopilotScheduler, runMorningAutopilotGeneration } from '../services/memeAutopilotService';
+import { tickMemeAutopilotScheduler, runMorningAutopilotGeneration } from '../services/autopilot';
 
 export interface CronTaskInfo {
   id: string;
@@ -15,11 +15,7 @@ export interface CronTaskInfo {
 }
 
 const activeJobs: Map<string, cron.ScheduledTask> = new Map();
-let lastBackupDay = -1;
 
-/**
- * Formats current date string in Europe/Moscow timezone (YYYY-MM-DD)
- */
 function getMskDateString(): string {
   const now = new Date();
   const mskTime = new Date(now.getTime() + 3 * 3600 * 1000);
@@ -36,7 +32,7 @@ export async function executeCronTaskNow(
   triggerSource: 'MANUAL' | 'SCHEDULED' = 'MANUAL'
 ): Promise<{ success: boolean; message: string; output?: any }> {
   try {
-    const task = executeQuery<CronTaskInfo>(`SELECT * FROM cron_tasks WHERE id = ?`, [id])?.[0];
+    const task = await getOne<CronTaskInfo>(`SELECT * FROM cron_tasks WHERE id = ?`, [id]);
     const now = new Date().toISOString();
     const todayMsk = getMskDateString();
 
@@ -65,23 +61,21 @@ export async function executeCronTaskNow(
           : `Ошибка отправки бэкапа: ${backupRes.error}`;
       }
     } else if (id === 'cron_2' || id.toLowerCase().includes('clean') || (task?.name && task.name.toLowerCase().includes('log'))) {
-      executeRun(`
+      await runSql(`
         DELETE FROM system_logs 
         WHERE id NOT IN (SELECT id FROM system_logs ORDER BY created_at DESC LIMIT 100)
       `);
       message = 'Очистка журнала логов успешно выполнена (сохранены последние 100 записей).';
     } else if (id === 'cron_3' || id.toLowerCase().includes('health')) {
-      // Test BD ProTalk query silently without spamming system_logs every 5 minutes
-      const test = executeQuery(`SELECT 1 as alive`);
-      if (!test || !test.length) {
+      const test = await getAll(`SELECT 1 as alive`);
+      if (!test || test.length === 0) {
         throw new Error('База данных BD ProTalk не отвечает на тестовый запрос');
       }
-      // Only insert into system_logs if triggered manually by an administrator
       if (triggerSource === 'MANUAL') {
-        executeRun(`
-          INSERT INTO system_logs (id, level, source, message) 
-          VALUES (?, 'INFO', 'CRON_HEALTH_CHECK', ?)
-        `, [`log_${Date.now()}`, `[Ручной запуск] Состояние базы данных BD ProTalk проверено: активно и доступно (${now})`]);
+        await runSql(
+          `INSERT INTO system_logs (id, level, source, message) VALUES (?, 'INFO', 'CRON_HEALTH_CHECK', ?)`,
+          [`log_${Date.now()}`, `[Ручной запуск] Состояние базы данных BD ProTalk проверено: активно и доступно (${now})`]
+        );
       }
       message = 'Диагностика BD ProTalk: соединение и таблицы активны (журнал не засоряется лишними записями).';
     } else if (id === 'cron_meme_autopilot' || id.toLowerCase().includes('meme')) {
@@ -89,19 +83,17 @@ export async function executeCronTaskNow(
       message = 'Мем-автопилот: посты сгенерированы через ProTalk (функция 621), отправлены админу (169262990) и распределены по очереди доставки.';
       output = res;
     } else {
-      executeRun(`
-        INSERT INTO system_logs (id, level, source, message) 
-        VALUES (?, 'INFO', 'CRON_CUSTOM', ?)
-      `, [`log_${Date.now()}`, `[Cron Task ${id}] Выполнена задача '${task?.name || id}' в ${now}`]);
+      await runSql(
+        `INSERT INTO system_logs (id, level, source, message) VALUES (?, 'INFO', 'CRON_CUSTOM', ?)`,
+        [`log_${Date.now()}`, `[Cron Task ${id}] Выполнена задача '${task?.name || id}' в ${now}`]
+      );
       message = `Пользовательская задача "${task?.name || id}" успешно выполнена!`;
     }
 
-    executeRun(`
-      UPDATE cron_tasks 
-      SET last_run = ?, run_count = run_count + 1 
-      WHERE id = ?
-    `, [now, id]);
-    saveDb();
+    await runSql(
+      `UPDATE cron_tasks SET last_run = ?, run_count = COALESCE(run_count, 0) + 1 WHERE id = ?`,
+      [now, id]
+    );
 
     return { success: true, message, output };
   } catch (err: any) {
@@ -110,11 +102,7 @@ export async function executeCronTaskNow(
   }
 }
 
-/**
- * Attaches a scheduled job to a task in memory
- */
 function scheduleTaskJob(task: CronTaskInfo) {
-  // Stop existing job if present
   if (activeJobs.has(task.id)) {
     try {
       activeJobs.get(task.id)?.stop();
@@ -150,7 +138,6 @@ function scheduleTaskJob(task: CronTaskInfo) {
 export async function initCronJobs() {
   console.log('[CronManager] Initializing background Cron registry from BD ProTalk database table cron_tasks...');
 
-  // Ensure default base tasks exist in cron_tasks table if table is empty
   try {
     const existing = await getAll<CronTaskInfo>(`SELECT * FROM cron_tasks`);
     if (!existing || existing.length === 0) {
@@ -167,10 +154,8 @@ export async function initCronJobs() {
     console.warn('[CronManager seed note]', seedErr);
   }
 
-  // Load all tasks directly from BD ProTalk table
   await reloadAllCronTasksFromDb();
 
-  // Periodic synchronization: check if cron_tasks table was updated externally or in DB
   let lastTasksHash = '';
   setInterval(async () => {
     try {
@@ -180,7 +165,6 @@ export async function initCronJobs() {
       const mskMinute = mskTime.getUTCMinutes();
       const todayMsk = getMskDateString();
 
-      // Check for schedule changes in BD ProTalk cron_tasks table
       const currentTasks = await getAll<CronTaskInfo>(`SELECT id, schedule, status FROM cron_tasks`);
       const currentHash = JSON.stringify(currentTasks);
       if (lastTasksHash && lastTasksHash !== currentHash) {
@@ -189,11 +173,9 @@ export async function initCronJobs() {
       }
       lastTasksHash = currentHash;
 
-      // Auto backup execution based on cron_tasks configuration in DB
       const backupTask = (await getAll<CronTaskInfo>(`SELECT schedule, status FROM cron_tasks WHERE id = 'cron_1'`))[0];
       const isBackupActive = backupTask?.status === 'ACTIVE';
 
-      // Parse configured hour/minute from schedule (e.g. '0 6 * * *')
       let targetHour = 6;
       let targetMinute = 0;
       if (backupTask?.schedule) {
@@ -210,7 +192,6 @@ export async function initCronJobs() {
         await executeDatabaseBackup(`Автобэкап по расписанию из cron_tasks (${targetHour}:${targetMinute < 10 ? '0' : ''}${targetMinute} МСК)`);
       }
 
-      // Execute meme autopilot check (07:00 MSK generation & 10:00-17:00 MSK cascade queue processing)
       try {
         await tickMemeAutopilotScheduler();
       } catch (memeErr) {
@@ -224,15 +205,11 @@ export async function initCronJobs() {
   console.log(`[CronManager] Background cron registry initialized with ${activeJobs.size} active tasks from database.`);
 }
 
-/**
- * Loads all tasks from cron_tasks table in DB and configures active node-cron jobs
- */
 export async function reloadAllCronTasksFromDb() {
   try {
     const tasks = await getAll<CronTaskInfo>(`SELECT * FROM cron_tasks`);
     const currentDbIds = new Set((tasks || []).map(t => t.id));
 
-    // Stop jobs that are no longer in DB
     for (const [id, job] of activeJobs.entries()) {
       if (!currentDbIds.has(id)) {
         try { job.stop(); } catch (_) {}
@@ -240,22 +217,12 @@ export async function reloadAllCronTasksFromDb() {
       }
     }
 
-    // Schedule or reschedule all jobs from DB
     for (const task of tasks || []) {
       scheduleTaskJob(task);
     }
     console.log(`[CronManager] Rescheduled ${activeJobs.size} active cron tasks directly from database table cron_tasks.`);
   } catch (err) {
     console.error('[CronManager] Error loading cron_tasks from DB:', err);
-  }
-}
-
-export function getCronTasksRegistry(): any[] {
-  try {
-    return executeQuery(`SELECT * FROM cron_tasks ORDER BY created_at ASC`);
-  } catch (err) {
-    console.error('Error fetching cron tasks:', err);
-    return [];
   }
 }
 
@@ -268,19 +235,19 @@ export async function getCronTasksRegistryAsync(): Promise<any[]> {
   }
 }
 
-export function updateCronTaskSchedule(
+export async function updateCronTaskSchedule(
   id: string,
   schedule: string,
   name?: string,
   description?: string,
   status?: 'ACTIVE' | 'PAUSED'
-): { success: boolean; message: string; task?: CronTaskInfo } {
+): Promise<{ success: boolean; message: string; task?: CronTaskInfo }> {
   try {
     if (!cron.validate(schedule)) {
       return { success: false, message: `Некорректное Cron-выражение: "${schedule}". Используйте формат: "минута час день месяц день_недели"` };
     }
 
-    const existing = executeQuery<CronTaskInfo>(`SELECT * FROM cron_tasks WHERE id = ?`, [id])?.[0];
+    const existing = await getOne<CronTaskInfo>(`SELECT * FROM cron_tasks WHERE id = ?`, [id]);
     if (!existing) {
       return { success: false, message: `Задача с ID "${id}" не найдена в базе данных.` };
     }
@@ -289,12 +256,10 @@ export function updateCronTaskSchedule(
     const newDesc = description !== undefined ? description : existing.description;
     const newStatus = status || existing.status;
 
-    executeRun(`
-      UPDATE cron_tasks 
-      SET schedule = ?, name = ?, description = ?, status = ?
-      WHERE id = ?
-    `, [schedule.trim(), newName, newDesc, newStatus, id]);
-    saveDb();
+    await runSql(
+      `UPDATE cron_tasks SET schedule = ?, name = ?, description = ?, status = ? WHERE id = ?`,
+      [schedule.trim(), newName, newDesc, newStatus, id]
+    );
 
     const updatedTask: CronTaskInfo = {
       ...existing,
@@ -316,16 +281,15 @@ export function updateCronTaskSchedule(
   }
 }
 
-export function toggleCronTaskStatus(id: string): { success: boolean; status: string; message: string } {
+export async function toggleCronTaskStatus(id: string): Promise<{ success: boolean; status: string; message: string }> {
   try {
-    const existing = executeQuery<CronTaskInfo>(`SELECT * FROM cron_tasks WHERE id = ?`, [id])?.[0];
+    const existing = await getOne<CronTaskInfo>(`SELECT * FROM cron_tasks WHERE id = ?`, [id]);
     if (!existing) {
       return { success: false, status: 'UNKNOWN', message: `Задача не найдена: ${id}` };
     }
 
     const nextStatus = existing.status === 'ACTIVE' ? 'PAUSED' : 'ACTIVE';
-    executeRun(`UPDATE cron_tasks SET status = ? WHERE id = ?`, [nextStatus, id]);
-    saveDb();
+    await runSql(`UPDATE cron_tasks SET status = ? WHERE id = ?`, [nextStatus, id]);
 
     const updatedTask = { ...existing, status: nextStatus };
     scheduleTaskJob(updatedTask as CronTaskInfo);
@@ -340,23 +304,23 @@ export function toggleCronTaskStatus(id: string): { success: boolean; status: st
   }
 }
 
-export function createNewCronTask(
+export async function createNewCronTask(
   name: string,
   schedule: string,
   description?: string
-): { success: boolean; message: string; task?: CronTaskInfo } {
+): Promise<{ success: boolean; message: string; task?: CronTaskInfo }> {
   try {
     if (!cron.validate(schedule)) {
       return { success: false, message: `Некорректное Cron-выражение: "${schedule}"` };
     }
 
     const id = `cron_custom_${Date.now()}`;
-    executeRun(`
-      INSERT INTO cron_tasks (id, name, schedule, description, status)
-      VALUES (?, ?, ?, ?, 'ACTIVE')
-      ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name, schedule = EXCLUDED.schedule, description = EXCLUDED.description
-    `, [id, name.trim(), schedule.trim(), description?.trim() || 'Пользовательская крон-задача']);
-    saveDb();
+    await runSql(
+      `INSERT INTO cron_tasks (id, name, schedule, description, status)
+       VALUES (?, ?, ?, ?, 'ACTIVE')
+       ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name, schedule = EXCLUDED.schedule, description = EXCLUDED.description`,
+      [id, name.trim(), schedule.trim(), description?.trim() || 'Пользовательская крон-задача']
+    );
 
     const newTask: CronTaskInfo = {
       id,
@@ -374,17 +338,15 @@ export function createNewCronTask(
   }
 }
 
-export function deleteCronTask(id: string): { success: boolean; message: string } {
+export async function deleteCronTask(id: string): Promise<{ success: boolean; message: string }> {
   try {
     if (activeJobs.has(id)) {
       activeJobs.get(id)?.stop();
       activeJobs.delete(id);
     }
-    executeRun(`DELETE FROM cron_tasks WHERE id = ?`, [id]);
-    saveDb();
+    await runSql(`DELETE FROM cron_tasks WHERE id = ?`, [id]);
     return { success: true, message: `Задача ${id} удалена из расписания.` };
   } catch (err: any) {
     return { success: false, message: err.message };
   }
 }
-

@@ -58,7 +58,7 @@ const InfoRow: React.FC<{ label: string; value: string | null | undefined; icon?
     <div className="flex items-start gap-3 py-2.5 px-3 rounded-xl bg-white/[0.03] border border-white/10 hover:border-amber-400/30 transition-all">
       {icon && <span className="text-amber-400/80 mt-0.5 shrink-0">{icon}</span>}
       <div className="flex-1 min-w-0">
-        <div className="text-xs text-zinc-400 font-medium">{label}</div>
+        <div className="text-sm text-zinc-400 font-medium">{label}</div>
         <div className="text-sm text-zinc-100 font-normal break-words mt-0.5">{value}</div>
       </div>
     </div>
@@ -226,7 +226,7 @@ export const ClientCardConfigurable: React.FC<ClientCardConfigurableProps> = ({
             </TabsList>
 
             {!hasTelegramId && (
-              <div className="flex items-center gap-2 mt-2 py-1 px-3 rounded-lg bg-zinc-900/40 border border-white/10 text-xs text-zinc-400">
+              <div className="flex items-center gap-2 mt-2 py-1 px-3 rounded-lg bg-zinc-900/40 border border-white/10 text-sm text-zinc-400">
                 <AlertCircle className="h-3.5 w-3.5 text-amber-400 shrink-0" />
                 <span>Чат и рассылки скрыты, так как у клиента нет привязанного Telegram ID.</span>
               </div>

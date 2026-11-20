@@ -78,6 +78,15 @@ export async function getCalculatorAppImagePrompt(
   return prompt.replace(/\s+/g, ' ').trim();
 }
 
+function hasValidImageSignature(buf: Buffer): boolean {
+  if (!buf || buf.length < 16) return false;
+  if (buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47) return true;
+  if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return true;
+  if (buf.subarray(0, 4).toString('ascii') === 'RIFF' && buf.subarray(8, 12).toString('ascii') === 'WEBP') return true;
+  if (buf.subarray(0, 4).toString('ascii') === 'GIF8') return true;
+  return false;
+}
+
 /**
  * Downloads image and uploads it to the SAV AI gallery storage, registering it in file_storage
  */
@@ -85,82 +94,49 @@ export async function uploadImageToGallery(
   sourceUrl: string,
   companyName: string
 ): Promise<string> {
-  if (!sourceUrl || !sourceUrl.startsWith('http')) return sourceUrl;
+  const { isValidImageUrlCandidate } = await import('../protalk/protalkConfig');
+  if (!sourceUrl || !isValidImageUrlCandidate(sourceUrl)) return '';
+
+  const { normalizeFileUrl, saveBufferToGallery } = await import('../galleryStorageService');
+  const normalizedSource = normalizeFileUrl(sourceUrl);
+  if (!isValidImageUrlCandidate(normalizedSource)) return '';
 
   try {
     const cleanCompany = (companyName || 'SAV AI').replace(/[^a-zA-Zа-яА-Я0-9]/g, '_').slice(0, 30);
     const filename = `calc_app_${Date.now()}_${cleanCompany}.png`;
-    const slug = `calc_app_${Date.now()}`;
 
-    console.log(`[Gallery Uploader] Downloading generated image: ${sourceUrl.slice(0, 70)}...`);
+    console.log(`[Gallery Uploader] Downloading generated image: ${normalizedSource.slice(0, 70)}...`);
     const ctrl = new AbortController();
     const timeout = setTimeout(() => ctrl.abort(), 25000);
-    const res = await fetch(sourceUrl, { signal: ctrl.signal });
+    const res = await fetch(normalizedSource, { signal: ctrl.signal });
     clearTimeout(timeout);
 
     if (!res.ok) {
       console.warn(`[Gallery Uploader] Failed to download image (${res.status}), using direct URL`);
-      return sourceUrl;
+      return normalizedSource;
     }
 
     const buffer = Buffer.from(await res.arrayBuffer());
-    if (buffer.length < 500) {
-      return sourceUrl;
+    if (buffer.length < 500 || !hasValidImageSignature(buffer)) {
+      console.warn(`[Gallery Uploader] Non-image response (${buffer.length} bytes) for ${normalizedSource}`);
+      return '';
     }
 
-    // Upload to gallery gateway
-    let directGalleryUrl = '';
-    try {
-      const formData = new FormData();
-      const blob = new Blob([buffer], { type: 'image/png' });
-      formData.append('file', blob, filename);
+    const rawCt = (res.headers.get('content-type') || '').toLowerCase();
+    const contentType = rawCt.startsWith('image/') ? rawCt : 'image/png';
+    const saved = await saveBufferToGallery({
+      buffer,
+      filename,
+      mimeType: contentType,
+      folderId: 4,
+      description: `ИИ-приложение: ${companyName}`
+    });
 
-      const upRes = await fetch(GALLERY_UPLOAD_URL, {
-        method: 'POST',
-        headers: {
-          'X-Upload-Token': GALLERY_UPLOAD_TOKEN,
-          'X-Preserve-Alpha': 'true'
-        },
-        body: formData
-      });
-
-      if (upRes.ok) {
-        const text = await upRes.text();
-        if (text.startsWith('http://') || text.startsWith('https://')) {
-          directGalleryUrl = text.trim();
-        } else {
-          try {
-            const data = JSON.parse(text);
-            directGalleryUrl = data?.url || data?.file_url || '';
-          } catch (_) {}
-        }
-      }
-    } catch (upErr) {
-      console.warn('[Gallery Uploader] Upload gateway error:', upErr);
-    }
-
-    const finalUrl = directGalleryUrl || sourceUrl;
-
-    // Register into file_storage gallery table
-    try {
-      const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
-      let fileKey = '';
-      for (let i = 0; i < 8; i++) fileKey += chars.charAt(Math.floor(Math.random() * chars.length));
-
-      await runSql(`
-        INSERT INTO file_storage (file_key, name, slug, original_url, mime_type, file_size, folder_id, description)
-        VALUES (?, ?, ?, ?, ?, ?, 4, ?)
-      `, [fileKey, filename, slug, finalUrl, 'image/png', buffer.length, `ИИ-приложение: ${companyName}`]);
-
-      console.log(`[Gallery Uploader] Registered in gallery database: ${finalUrl}`);
-    } catch (dbErr) {
-      console.warn('[Gallery Uploader] DB registration warning:', dbErr);
-    }
-
-    return finalUrl;
+    console.log(`[Gallery Uploader] Registered in gallery database: ${saved.directCloudUrl}`);
+    return saved.directCloudUrl || saved.galleryUrl || normalizedSource;
   } catch (err) {
     console.error('[Gallery Uploader Error]', err);
-    return sourceUrl;
+    return normalizedSource;
   }
 }
 
@@ -244,6 +220,10 @@ export async function generateCalculatorAppImageWithProTalk(
 
     // 3. Immediately upload to SAV AI gallery to get direct permanent link
     const galleryDirectUrl = await uploadImageToGallery(rawImageUrl, cleanCompany);
+    if (!galleryDirectUrl) {
+      console.warn('[Calculator Image Service] Returned URL did not resolve to a valid image');
+      return null;
+    }
     console.log(`[Calculator Image Service] Final direct gallery link ready: ${galleryDirectUrl}`);
 
     // Log to system_logs for auditing

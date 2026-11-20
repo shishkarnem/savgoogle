@@ -30,10 +30,6 @@ export const ProjectedGlassCard: React.FC<ProjectedGlassCardProps> = ({
     ) / 100
   );
 
-  const [transformStyle, setTransformStyle] = useState<string>(
-    `perspective(1400px) rotateX(${baseTiltX}deg) rotateY(0deg) translate3d(0, 0, 0)`
-  );
-
   // Mouse & card tracking state
   const stateRef = useRef({
     targetRotX: 0,
@@ -48,7 +44,8 @@ export const ProjectedGlassCard: React.FC<ProjectedGlassCardProps> = ({
     lastScrollY: 0,
     scrollTilt: 0,
     targetScrollTilt: 0,
-    randomDir: instanceSeedRef.current > 0.5 ? 1 : -1
+    randomDir: instanceSeedRef.current > 0.5 ? 1 : -1,
+    isVisible: true,
   });
 
   const lastFrameTimeRef = useRef<number>(0);
@@ -58,17 +55,28 @@ export const ProjectedGlassCard: React.FC<ProjectedGlassCardProps> = ({
     const cardEl = cardRef.current;
     if (!cardEl) return;
 
+    // Initial base transform
+    cardEl.style.transform = `perspective(1400px) rotateX(${baseTiltX}deg) rotateY(0deg) translate3d(0, 0, 0)`;
+
+    // IntersectionObserver so cards out of viewport stop animating entirely
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0];
+        stateRef.current.isVisible = entry ? entry.isIntersecting : true;
+      },
+      { threshold: 0.05 }
+    );
+    observer.observe(cardEl);
+
     // Direct card mouse move for precise corner tilt parallax
     const handleCardMouseMove = (e: MouseEvent) => {
       const rect = cardEl.getBoundingClientRect();
       if (rect.width <= 0 || rect.height <= 0) return;
 
-      // Local normalized coordinates from -1 to 1 across card surface
       const localX = ((e.clientX - rect.left) / rect.width) * 2 - 1;
       const localY = ((e.clientY - rect.top) / rect.height) * 2 - 1;
 
       stateRef.current.isHovering = true;
-      // Dynamic corner tilt angles
       const maxTilt = 4.8 * intensity;
       stateRef.current.targetRotX = -localY * maxTilt;
       stateRef.current.targetRotY = localX * maxTilt;
@@ -78,21 +86,19 @@ export const ProjectedGlassCard: React.FC<ProjectedGlassCardProps> = ({
 
     const handleCardMouseLeave = () => {
       stateRef.current.isHovering = false;
-      // Reset smoothly towards subtle ambient viewport tracking
       stateRef.current.targetRotX = 0;
       stateRef.current.targetRotY = 0;
       stateRef.current.targetTransX = 0;
       stateRef.current.targetTransY = 0;
     };
 
-    // Ambient window mouse movement when not hovering this specific card directly
+    // Ambient window mouse movement on desktop only
     const handleWindowMouseMove = (e: MouseEvent) => {
-      if (stateRef.current.isHovering) return;
+      if (stateRef.current.isHovering || window.innerWidth < 768) return;
       const { innerWidth, innerHeight } = window;
       const normX = (e.clientX / innerWidth) * 2 - 1;
       const normY = (e.clientY / innerHeight) * 2 - 1;
 
-      // Soft ambient tilt across the cockpit view
       const ambientTilt = 2.0 * intensity;
       stateRef.current.targetRotX = -normY * ambientTilt;
       stateRef.current.targetRotY = normX * ambientTilt;
@@ -102,6 +108,7 @@ export const ProjectedGlassCard: React.FC<ProjectedGlassCardProps> = ({
 
     // Mobile scroll parallax
     const handleScroll = () => {
+      if (!stateRef.current.isVisible) return;
       const scrollY = window.scrollY || document.documentElement.scrollTop;
       const deltaY = scrollY - stateRef.current.lastScrollY;
       stateRef.current.lastScrollY = scrollY;
@@ -124,7 +131,11 @@ export const ProjectedGlassCard: React.FC<ProjectedGlassCardProps> = ({
     const animate = (timestamp: number) => {
       if (!active) return;
 
-      // Throttle strictly to 30 FPS to maintain optimal CPU/GPU budget and zero jitter
+      if (document.hidden || !stateRef.current.isVisible) {
+        animFrameRef.current = requestAnimationFrame(animate);
+        return;
+      }
+
       const elapsed = timestamp - lastFrameTimeRef.current;
       if (elapsed >= FRAME_MIN_INTERVAL) {
         lastFrameTimeRef.current = timestamp - (elapsed % FRAME_MIN_INTERVAL);
@@ -133,7 +144,6 @@ export const ProjectedGlassCard: React.FC<ProjectedGlassCardProps> = ({
         const s = stateRef.current;
 
         if (isDesktop) {
-          // Fast, responsive lerp (0.1) so click targets and visuals move in perfect sync
           const lerp = 0.1;
           s.currentRotX += (s.targetRotX - s.currentRotX) * lerp;
           s.currentRotY += (s.targetRotY - s.currentRotY) * lerp;
@@ -143,20 +153,17 @@ export const ProjectedGlassCard: React.FC<ProjectedGlassCardProps> = ({
           const totalRotX = baseTiltX + s.currentRotX;
           const totalRotY = s.currentRotY;
 
-          setTransformStyle(
-            `perspective(1400px) translate3d(${s.currentTransX.toFixed(2)}px, ${s.currentTransY.toFixed(2)}px, 0px) rotateX(${totalRotX.toFixed(2)}deg) rotateY(${totalRotY.toFixed(2)}deg)`
-          );
+          cardEl.style.transform = `perspective(1400px) translate3d(${s.currentTransX.toFixed(2)}px, ${s.currentTransY.toFixed(2)}px, 0px) rotateX(${totalRotX.toFixed(2)}deg) rotateY(${totalRotY.toFixed(2)}deg)`;
         } else {
-          // Mobile scroll tilt
           s.targetScrollTilt *= 0.88;
           s.scrollTilt += (s.targetScrollTilt - s.scrollTilt) * 0.12;
 
-          const rotX = baseTiltX + s.scrollTilt;
-          const rotY = s.scrollTilt * 0.15;
-
-          setTransformStyle(
-            `perspective(1400px) translate3d(0px, 0px, 0px) rotateX(${rotX.toFixed(2)}deg) rotateY(${rotY.toFixed(2)}deg)`
-          );
+          // If change is negligible, skip DOM writes to spare mobile GPU
+          if (Math.abs(s.scrollTilt) > 0.05 || Math.abs(s.targetScrollTilt) > 0.05) {
+            const rotX = baseTiltX + s.scrollTilt;
+            const rotY = s.scrollTilt * 0.15;
+            cardEl.style.transform = `perspective(1400px) translate3d(0px, 0px, 0px) rotateX(${rotX.toFixed(2)}deg) rotateY(${rotY.toFixed(2)}deg)`;
+          }
         }
       }
 
@@ -167,6 +174,7 @@ export const ProjectedGlassCard: React.FC<ProjectedGlassCardProps> = ({
 
     return () => {
       active = false;
+      observer.disconnect();
       cardEl.removeEventListener('mousemove', handleCardMouseMove);
       cardEl.removeEventListener('mouseleave', handleCardMouseLeave);
       window.removeEventListener('mousemove', handleWindowMouseMove);
@@ -183,7 +191,6 @@ export const ProjectedGlassCard: React.FC<ProjectedGlassCardProps> = ({
       ref={cardRef}
       className={`relative z-10 will-change-transform ${className}`}
       style={{
-        transform: transformStyle,
         transformOrigin,
         WebkitFontSmoothing: 'antialiased',
         MozOsxFontSmoothing: 'grayscale',

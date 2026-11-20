@@ -97,7 +97,7 @@ export const CRMFilters: React.FC<CRMFiltersProps> = ({
             )}
             <Button size="sm" variant={aiSearchEnabled ? 'default' : 'ghost'} onClick={onAISearchToggle} className="h-7 px-2 gap-1" title="ИИ-поиск">
               <Sparkles className="h-4 w-4" />
-              <span className="hidden sm:inline text-xs">ИИ</span>
+              <span className="hidden sm:inline text-sm">ИИ</span>
             </Button>
           </div>
         </div>
@@ -110,16 +110,16 @@ export const CRMFilters: React.FC<CRMFiltersProps> = ({
                 {columnFilters.statuses.length === 0 ? 'Все статусы' : `${columnFilters.statuses.length} статус(ов)`}
               </span>
               {columnFilters.statuses.length > 0 && (
-                <Badge variant="secondary" className="ml-1 h-5 px-1.5 text-[10px]">{columnFilters.statuses.length}</Badge>
+                <Badge variant="secondary" className="ml-1 h-5 px-1.5 text-sm">{columnFilters.statuses.length}</Badge>
               )}
             </Button>
           </PopoverTrigger>
           <PopoverContent className="w-64 max-h-80 overflow-y-auto" align="start">
             <div className="space-y-1">
               <div className="flex items-center justify-between pb-2 border-b border-border mb-2">
-                <span className="text-xs font-medium">Статусы</span>
+                <span className="text-sm font-medium">Статусы</span>
                 {columnFilters.statuses.length > 0 && (
-                  <Button variant="ghost" size="sm" className="h-6 px-2 text-[10px]" onClick={() => onColumnFiltersChange({ ...columnFilters, statuses: [] })}>
+                  <Button variant="ghost" size="sm" className="h-6 px-2 text-sm" onClick={() => onColumnFiltersChange({ ...columnFilters, statuses: [] })}>
                     <X className="h-3 w-3 mr-1" />Сбросить
                   </Button>
                 )}
@@ -131,7 +131,7 @@ export const CRMFilters: React.FC<CRMFiltersProps> = ({
                     onCheckedChange={() => toggleStatus(s)}
                   />
                   <span className="text-sm flex-1">{s}</span>
-                  <span className="text-[10px] text-muted-foreground">{statusCounts[s] || 0}</span>
+                  <span className="text-sm text-muted-foreground">{statusCounts[s] || 0}</span>
                 </label>
               ))}
             </div>
@@ -142,41 +142,41 @@ export const CRMFilters: React.FC<CRMFiltersProps> = ({
           <PopoverTrigger asChild>
             <Button variant="outline" className="gap-2">
               <Filter className="h-4 w-4" />Фильтры
-              {activeFiltersCount > 0 && <span className="bg-primary text-primary-foreground rounded-full px-1.5 py-0.5 text-xs">{activeFiltersCount}</span>}
+              {activeFiltersCount > 0 && <span className="bg-primary text-primary-foreground rounded-full px-1.5 py-0.5 text-sm">{activeFiltersCount}</span>}
             </Button>
           </PopoverTrigger>
           <PopoverContent className="w-80 max-h-[70vh] overflow-y-auto" align="end">
             <div className="space-y-4">
               <div className="flex items-center justify-between">
                 <h4 className="font-medium">Фильтры</h4>
-                {activeFiltersCount > 0 && <Button variant="ghost" size="sm" onClick={clearFilters} className="h-8 px-2 text-xs"><X className="h-3 w-3 mr-1" />Сбросить</Button>}
+                {activeFiltersCount > 0 && <Button variant="ghost" size="sm" onClick={clearFilters} className="h-8 px-2 text-sm"><X className="h-3 w-3 mr-1" />Сбросить</Button>}
               </div>
 
               {/* Column filters */}
               <div className="space-y-3">
                 <div className="space-y-1.5">
-                  <Label className="text-xs">Город</Label>
+                  <Label className="text-sm">Город</Label>
                   <Select value={columnFilters.city} onValueChange={(v) => onColumnFiltersChange({ ...columnFilters, city: v })}>
                     <SelectTrigger className="h-9"><SelectValue placeholder="Все города" /></SelectTrigger>
                     <SelectContent><SelectItem value="all">Все города</SelectItem>{uniqueCities.map(c => <SelectItem key={c} value={c}>{c}</SelectItem>)}</SelectContent>
                   </Select>
                 </div>
                 <div className="space-y-1.5">
-                  <Label className="text-xs">Тариф</Label>
+                  <Label className="text-sm">Тариф</Label>
                   <Select value={columnFilters.tariff} onValueChange={(v) => onColumnFiltersChange({ ...columnFilters, tariff: v })}>
                     <SelectTrigger className="h-9"><SelectValue placeholder="Все тарифы" /></SelectTrigger>
                     <SelectContent><SelectItem value="all">Все тарифы</SelectItem>{uniqueTariffs.map(t => <SelectItem key={t} value={t}>{t}</SelectItem>)}</SelectContent>
                   </Select>
                 </div>
                 <div className="space-y-1.5">
-                  <Label className="text-xs">Эксперт</Label>
+                  <Label className="text-sm">Эксперт</Label>
                   <Select value={columnFilters.expert} onValueChange={(v) => onColumnFiltersChange({ ...columnFilters, expert: v })}>
                     <SelectTrigger className="h-9"><SelectValue placeholder="Все эксперты" /></SelectTrigger>
                     <SelectContent><SelectItem value="all">Все эксперты</SelectItem>{uniqueExperts.map(e => <SelectItem key={e} value={e}>{e}</SelectItem>)}</SelectContent>
                   </Select>
                 </div>
                 <div className="space-y-1.5">
-                  <Label className="text-xs">Проект (поиск)</Label>
+                  <Label className="text-sm">Проект (поиск)</Label>
                   <Input placeholder="Введите название проекта..." value={columnFilters.project} onChange={(e) => onColumnFiltersChange({ ...columnFilters, project: e.target.value })} className="h-9" />
                 </div>
               </div>
@@ -188,7 +188,7 @@ export const CRMFilters: React.FC<CRMFiltersProps> = ({
                   <h4 className="font-medium text-sm">Фильтр по рассылке</h4>
                 </div>
                 <div className="space-y-1.5">
-                  <Label className="text-xs">Шаблон сообщения</Label>
+                  <Label className="text-sm">Шаблон сообщения</Label>
                   <Select value={columnFilters.messageTemplate} onValueChange={(v) => onColumnFiltersChange({ ...columnFilters, messageTemplate: v })}>
                     <SelectTrigger className="h-9"><SelectValue placeholder="Все шаблоны" /></SelectTrigger>
                     <SelectContent>
@@ -198,7 +198,7 @@ export const CRMFilters: React.FC<CRMFiltersProps> = ({
                   </Select>
                 </div>
                 <div className="space-y-1.5">
-                  <Label className="text-xs">Период отправки</Label>
+                  <Label className="text-sm">Период отправки</Label>
                   <Select value={columnFilters.messagePeriod} onValueChange={(v) => onColumnFiltersChange({ ...columnFilters, messagePeriod: v })}>
                     <SelectTrigger className="h-9"><SelectValue placeholder="Все время" /></SelectTrigger>
                     <SelectContent>
@@ -210,7 +210,7 @@ export const CRMFilters: React.FC<CRMFiltersProps> = ({
                   </Select>
                 </div>
                 <div className="space-y-1.5">
-                  <Label className="text-xs">Статус сообщения</Label>
+                  <Label className="text-sm">Статус сообщения</Label>
                   <Select value={columnFilters.messageStatus} onValueChange={(v) => onColumnFiltersChange({ ...columnFilters, messageStatus: v })}>
                     <SelectTrigger className="h-9"><SelectValue placeholder="Все статусы" /></SelectTrigger>
                     <SelectContent>
@@ -228,7 +228,7 @@ export const CRMFilters: React.FC<CRMFiltersProps> = ({
                     checked={columnFilters.excludeSentClients}
                     onCheckedChange={(checked) => onColumnFiltersChange({ ...columnFilters, excludeSentClients: !!checked })}
                   />
-                  <span className="text-xs">Исключить клиентов (показать тех, кому <strong>НЕ</strong> отправляли)</span>
+                  <span className="text-sm">Исключить клиентов (показать тех, кому <strong>НЕ</strong> отправляли)</span>
                 </label>
               </div>
             </div>
@@ -239,7 +239,7 @@ export const CRMFilters: React.FC<CRMFiltersProps> = ({
       {columnFilters.statuses.length > 0 && (
         <div className="flex flex-wrap gap-1">
           {columnFilters.statuses.map(s => (
-            <Badge key={s} variant="secondary" className="gap-1 text-xs cursor-pointer" onClick={() => toggleStatus(s)}>
+            <Badge key={s} variant="secondary" className="gap-1 text-sm cursor-pointer" onClick={() => toggleStatus(s)}>
               {s}<X className="h-3 w-3" />
             </Badge>
           ))}
@@ -247,7 +247,7 @@ export const CRMFilters: React.FC<CRMFiltersProps> = ({
       )}
 
       {aiSearchEnabled && (
-        <div className="text-xs text-muted-foreground bg-primary/5 border border-primary/20 rounded-lg px-3 py-2">
+        <div className="text-sm text-muted-foreground bg-primary/5 border border-primary/20 rounded-lg px-3 py-2">
           💡 <strong>ИИ-поиск:</strong> Введите запрос на естественном языке
         </div>
       )}

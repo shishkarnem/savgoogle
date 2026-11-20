@@ -1,4 +1,5 @@
 import { useLocation } from 'react-router-dom';
+import { DIRECT_ASSETS, getDirectFileUrl } from '../utils/fileStorage';
 
 export interface RouteModelConfig {
   modelKey: string;
@@ -15,11 +16,11 @@ export const useRouteModel = (): RouteModelConfig => {
   const location = useLocation();
   const path = location.pathname.toLowerCase();
 
-  // 1. Главная страница: /file/12/robot-full-optimized.glb (robot full-optimized - facing front)
+  // 1. Главная страница: robot full-optimized.glb (facing front)
   if (path === '/') {
     return {
       modelKey: 'biH5cJqb',
-      modelUrl: '/file/12/robot-full-optimized.glb',
+      modelUrl: getDirectFileUrl(12, DIRECT_ASSETS.MODEL_ROBOT_FULL),
       modelName: 'Робот SAV AI',
       baseAzimuth: 18,
       basePolar: 76,
@@ -29,11 +30,11 @@ export const useRouteModel = (): RouteModelConfig => {
     };
   }
 
-  // 2. Страница маркетплейса: /file/13/robot-armor-optimized.glb (robot armor-optimized)
+  // 2. Страница маркетплейса: robot armor-optimized.glb
   if (path.startsWith('/marketplace') || path.startsWith('/tproduct')) {
     return {
       modelKey: 'nqMEmOXd',
-      modelUrl: '/file/13/robot-armor-optimized.glb',
+      modelUrl: getDirectFileUrl(13, DIRECT_ASSETS.MODEL_ROBOT_ARMOR),
       modelName: 'Робот в броне',
       baseAzimuth: 20,
       basePolar: 75,
@@ -43,11 +44,11 @@ export const useRouteModel = (): RouteModelConfig => {
     };
   }
 
-  // 2. Страница расчетов стоимости и калькулятор: nqMEmOXd (robot armor-optimized - facing front)
+  // 2. Страница расчетов стоимости и калькулятор: robot armor-optimized.glb
   if (path.startsWith('/calculator')) {
     return {
       modelKey: 'nqMEmOXd',
-      modelUrl: '/file/nqMEmOXd',
+      modelUrl: getDirectFileUrl('nqMEmOXd', DIRECT_ASSETS.MODEL_ROBOT_ARMOR),
       modelName: 'Робот в броне',
       baseAzimuth: 20,
       basePolar: 75,
@@ -57,11 +58,11 @@ export const useRouteModel = (): RouteModelConfig => {
     };
   }
 
-  // 3. Страница админки /system-admin: rMpyhQ37 (Mini robot-optimized)
+  // 3. Страница админки /system-admin: Mini robot-optimized.glb
   if (path.startsWith('/system-admin') || path.startsWith('/admin')) {
     return {
       modelKey: 'rMpyhQ37',
-      modelUrl: '/file/rMpyhQ37',
+      modelUrl: getDirectFileUrl('rMpyhQ37', DIRECT_ASSETS.MODEL_MINI_ROBOT),
       modelName: 'Мини-робот',
       baseAzimuth: 15,
       basePolar: 76,
@@ -80,7 +81,7 @@ export const useRouteModel = (): RouteModelConfig => {
   ) {
     return {
       modelKey: 'nqMEmOXd-partner',
-      modelUrl: '/file/13/robot-armor-optimized.glb',
+      modelUrl: getDirectFileUrl(13, DIRECT_ASSETS.MODEL_ROBOT_ARMOR),
       modelName: 'Робот в броне',
       baseAzimuth: 20,
       basePolar: 75,
@@ -90,10 +91,10 @@ export const useRouteModel = (): RouteModelConfig => {
     };
   }
 
-  // 5. Страница /ai-seller и последующие: IgenMnhJ (steampunk head-optimized)
+  // 5. Страница /ai-seller и последующие: steampunk head-optimized.glb
   return {
     modelKey: 'IgenMnhJ',
-    modelUrl: '/file/IgenMnhJ',
+    modelUrl: getDirectFileUrl('IgenMnhJ', DIRECT_ASSETS.MODEL_STEAMPUNK_HEAD),
     modelName: 'Ядро ИИ',
     baseAzimuth: 10,
     basePolar: 78,

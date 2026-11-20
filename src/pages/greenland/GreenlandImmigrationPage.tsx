@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { Immigration } from '@/components/greenland/Immigration';
+import { Immigration } from '@/components/greenland/immigration/Immigration';
 import { Language } from '@/types';
 import { TelegramProfile } from '@/hooks/useTelegramUser';
 

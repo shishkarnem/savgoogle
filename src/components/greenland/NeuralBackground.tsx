@@ -14,8 +14,9 @@ export const NeuralBackground: React.FC = () => {
     let height = canvas.height = window.innerHeight;
 
     const particles: Particle[] = [];
-    const particleCount = Math.min(window.innerWidth / 10, 100);
-    const connectionDistance = 150;
+    const isMobile = window.innerWidth < 768;
+    const particleCount = isMobile ? 32 : Math.min(window.innerWidth / 12, 75);
+    const connectionDistance = isMobile ? 95 : 140;
 
     class Particle {
       x: number;
@@ -55,6 +56,10 @@ export const NeuralBackground: React.FC = () => {
     let animationId: number;
 
     const animate = () => {
+      if (document.hidden) {
+        animationId = requestAnimationFrame(animate);
+        return;
+      }
       ctx.clearRect(0, 0, width, height);
       particles.forEach((p, index) => {
         p.update();

@@ -4,6 +4,7 @@
  * with guaranteed Steampunk Gold aesthetic, eliminating html2canvas artifacts,
  * font clipping, and missing CSS filter support.
  */
+import { DIRECT_ASSETS } from './fileStorage';
 
 export interface ResidentCardData {
   fio: string;
@@ -153,7 +154,7 @@ export async function generateResidentCardCanvas(data: ResidentCardData): Promis
 
   // 1. Draw Flag Background with Filter
   try {
-    const flagImg = await loadImage('/file/37/flaggerb.png');
+    const flagImg = await loadImage(DIRECT_ASSETS.GREENLAND_FLAG);
     ctx.save();
     try {
       ctx.filter = 'sepia(0.95) saturate(3.2) hue-rotate(-22deg) brightness(0.94) contrast(1.22)';
@@ -187,7 +188,7 @@ export async function generateResidentCardCanvas(data: ResidentCardData): Promis
 
   // 3. Coat of Arms in Top-Left Corner
   try {
-    const gerbImg = await loadImage('/file/36/gerb.png');
+    const gerbImg = await loadImage(DIRECT_ASSETS.GREENLAND_GERB);
     ctx.save();
     // Shadow for coat of arms
     ctx.shadowColor = 'rgba(245, 158, 11, 0.55)';

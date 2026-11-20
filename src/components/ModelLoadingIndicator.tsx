@@ -36,10 +36,10 @@ export const ModelLoadingIndicator: React.FC<ModelLoadingIndicatorProps> = ({
               >
                 <Loader2 className="w-3 h-3 text-primary" />
               </motion.div>
-              <span className="text-primary/90 text-[10px] font-serif uppercase tracking-wider">
+              <span className="text-primary/90 text-sm font-serif tracking-wider">
                 Загрузка {modelName}
               </span>
-              <span className="text-primary text-xs font-mono font-bold ml-auto">{progress}%</span>
+              <span className="text-primary text-sm font-mono font-bold ml-auto">{progress}%</span>
             </div>
 
             <div className="relative h-2 bg-background rounded border border-primary/30 overflow-hidden">

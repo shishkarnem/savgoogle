@@ -1,4 +1,5 @@
 import fs from 'fs';
+import os from 'os';
 import path from 'path';
 import { executeQuery } from '../db/database';
 
@@ -40,7 +41,7 @@ export async function extractTextFromDocPayload(payload: {
     // Direct ProTalk function 369 text extraction for HTTP / filestore links
     if (fileUrl.startsWith('http')) {
       try {
-        const { runProTalkDocRecognitionFunction } = await import('./proTalkService');
+        const { runProTalkDocRecognitionFunction } = await import('./protalk');
         const directRes = await runProTalkDocRecognitionFunction({
           url: fileUrl,
           file_type: fileName.endsWith('.docx') ? 'docx' : (fileName.endsWith('.pdf') ? 'pdf' : undefined),
@@ -91,12 +92,10 @@ export async function extractTextFromDocPayload(payload: {
     }
   }
 
-  // 4. Check data/uploads or backend/data/uploads by fileName if still no buffer
+  // 4. Check temp upload fallback directory by fileName if still no buffer
   if (!buffer && payload.fileName) {
     const candidateDirs = [
-      path.join(process.cwd(), 'data', 'uploads'),
-      path.join(process.cwd(), 'backend', 'data', 'uploads'),
-      path.join(process.cwd(), 'uploads')
+      path.join(os.tmpdir(), 'sav_uploads')
     ];
     for (const d of candidateDirs) {
       if (fs.existsSync(d)) {

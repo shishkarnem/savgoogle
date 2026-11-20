@@ -121,15 +121,15 @@ const SyncSourcesAdmin: React.FC = () => {
                   </div>
                 </CardTitle>
               </CardHeader>
-              <CardContent className="space-y-1 text-xs">
+              <CardContent className="space-y-1 text-sm">
                 {source.description && <p className="text-muted-foreground">{source.description}</p>}
                 <div className="flex items-center gap-2">
                   <span className="text-muted-foreground">Sheet ID:</span>
-                  <code className="text-[10px] bg-muted px-1 py-0.5 rounded">{source.sheet_id}</code>
+                  <code className="text-sm bg-muted px-1 py-0.5 rounded">{source.sheet_id}</code>
                 </div>
                 <div className="flex items-center gap-2">
                   <span className="text-muted-foreground">Функция:</span>
-                  <code className="text-[10px] bg-muted px-1 py-0.5 rounded">{source.sync_function}</code>
+                  <code className="text-sm bg-muted px-1 py-0.5 rounded">{source.sync_function}</code>
                 </div>
                 <div className="flex items-center gap-2">
                   <span className="text-muted-foreground">Последняя синхр.:</span>
@@ -149,19 +149,19 @@ const SyncSourcesAdmin: React.FC = () => {
           <DialogHeader><DialogTitle>Редактировать источник</DialogTitle></DialogHeader>
           <div className="space-y-3">
             <div>
-              <Label className="text-xs">Название</Label>
+              <Label className="text-sm">Название</Label>
               <Input value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} className="text-sm" />
             </div>
             <div>
-              <Label className="text-xs">Описание</Label>
+              <Label className="text-sm">Описание</Label>
               <Input value={form.description} onChange={e => setForm(f => ({ ...f, description: e.target.value }))} className="text-sm" />
             </div>
             <div>
-              <Label className="text-xs">URL таблицы</Label>
+              <Label className="text-sm">URL таблицы</Label>
               <Input value={form.sheet_url} onChange={e => setForm(f => ({ ...f, sheet_url: e.target.value }))} className="text-sm" placeholder="https://docs.google.com/spreadsheets/d/..." />
             </div>
             <div>
-              <Label className="text-xs">Sheet ID (авто из URL)</Label>
+              <Label className="text-sm">Sheet ID (авто из URL)</Label>
               <Input value={form.sheet_id} onChange={e => setForm(f => ({ ...f, sheet_id: e.target.value }))} className="text-sm font-mono" />
             </div>
           </div>

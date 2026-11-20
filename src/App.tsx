@@ -9,14 +9,15 @@ import { LinkEmailModal } from "./components/auth/LinkEmailModal";
 import BootLoader from "./components/BootLoader";
 import BackgroundArtwork from "./components/BackgroundArtwork";
 import ModelBackground from "./components/ModelBackground";
+import { OfflineIndicator } from "./components/pwa/OfflineIndicator";
 import Index from "./pages/Index";
 import AISeller from "./pages/AISeller";
 import AISellerResult from "./pages/AISellerResult";
-import AISellerPlans from "./pages/AISellerPlans";
+import AISellerPlans from "./pages/ai-seller/AISellerPlans";
 import AISellerPlanDetails from "./pages/AISellerPlanDetails";
-import CalculatorStep1 from "./pages/CalculatorStep1";
+import CalculatorStep1 from "./pages/calculator/step1/CalculatorStep1";
 import CalculatorStep2 from "./pages/CalculatorStep2";
-import CalculatorStep3 from "./pages/CalculatorStep3";
+import CalculatorStep3 from "./pages/calculator/step3/CalculatorStep3";
 import CalculatorStep4 from "./pages/CalculatorStep4";
 import CalculatorStep5 from "./pages/CalculatorStep5";
 import CalculatorStep6 from "./pages/CalculatorStep6";
@@ -37,10 +38,13 @@ import SyncSourcesAdmin from "./pages/SyncSourcesAdmin";
 import CRMBotLogs from "./pages/CRMBotLogs";
 import GreenlandApp from "./pages/greenland/GreenlandApp";
 import MarketplacePage from "./pages/MarketplacePage";
-import ProductDetailPage from "./pages/ProductDetailPage";
+import ProductDetailPage from "./pages/marketplace/ProductDetailPage";
 import GalleryPage from "./pages/GalleryPage";
-import { AdminTablesPage } from "./pages/admin/AdminTablesPage";
-import { AdminMarketPage } from "./pages/admin/AdminMarketPage";
+import BlogPage from "./pages/BlogPage";
+import BlogPostPage from "./pages/BlogPostPage";
+import AdminBlogPage from "./pages/admin/blog/AdminBlogPage";
+import { AdminTablesPage } from "./pages/admin/tables/AdminTablesPage";
+import { AdminMarketPage } from "./pages/admin/market/AdminMarketPage";
 import { AdminTriggersPage } from "./pages/admin/AdminTriggersPage";
 import { AdminCronPage } from "./pages/admin/AdminCronPage";
 import { AdminConsolePage } from "./pages/admin/AdminConsolePage";
@@ -52,6 +56,8 @@ import { AdminAutopilotPage } from "./pages/admin/AdminAutopilotPage";
 
 import { preloadApplicationAssets, isSearchEngineBot } from "./utils/assetPreloader";
 import { ErrorBoundary } from "./components/common/ErrorBoundary";
+import SolutionsClusterPage from "./pages/solutions/SolutionsClusterPage";
+import { captureAttributionFromUrl, initConfiguredRetargetingPixels } from "./lib/retargetingTracker";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -75,6 +81,9 @@ const App = () => {
   const [modelReady, setModelReady] = useState(() => isSearchEngineBot());
 
   useEffect(() => {
+    captureAttributionFromUrl();
+    initConfiguredRetargetingPixels();
+
     // If SEO search engine bot, immediately show the full rendered page
     if (isSearchEngineBot()) {
       setIsAppReady(true);
@@ -97,7 +106,7 @@ const App = () => {
       }
     });
 
-    // Fallback safety timeout (35s) to guarantee app shows even on heavily throttled networks
+    // Fallback safety timeout (3.5s) to guarantee fast LCP and interactivity on slow networks
     const safetyTimer = setTimeout(() => {
       if (isMounted) {
         setBootProgress(100);
@@ -107,7 +116,7 @@ const App = () => {
         setModelReady(true);
         setIsAppReady(true);
       }
-    }, 35000);
+    }, 3500);
 
     return () => {
       isMounted = false;
@@ -135,6 +144,7 @@ const App = () => {
           <Toaster />
           <Sonner />
           <LinkEmailModal />
+          <OfflineIndicator />
           
           {/* Preloader with 3D Neuron Sphere and Progress */}
           {!isAppReady && (
@@ -157,6 +167,12 @@ const App = () => {
                   <Route path="/tproduct/:idOrSlug" element={<ProductDetailPage />} />
                   <Route path="/gallery" element={<GalleryPage />} />
                   <Route path="/admin/gallery" element={<GalleryPage />} />
+                  <Route path="/blog" element={<BlogPage />} />
+                  <Route path="/blog/category/:category" element={<BlogPage />} />
+                  <Route path="/blog/:slug" element={<BlogPostPage />} />
+                  <Route path="/solutions" element={<SolutionsClusterPage />} />
+                  <Route path="/solutions/:industrySlug" element={<SolutionsClusterPage />} />
+                  <Route path="/solutions/:industrySlug/:citySlug" element={<SolutionsClusterPage />} />
                   <Route path="/profile" element={<Navigate to="/" replace />} />
                   <Route path="/profile/:telegramId" element={<Navigate to="/" replace />} />
                   <Route path="/ai-seller" element={<AISellerResult />} />
@@ -185,6 +201,7 @@ const App = () => {
                   <Route path="/admin/crm/bot-logs" element={<CRMBotLogs />} />
                   <Route path="/system-admin" element={<AdminTablesPage />} />
                   <Route path="/system-admin/market" element={<AdminMarketPage />} />
+                  <Route path="/system-admin/blog" element={<AdminBlogPage />} />
                   <Route path="/system-admin/crm" element={<AdminSAVCRMPage />} />
                   <Route path="/system-admin/crm/dashboard" element={<AdminCRMDashboardPage />} />
                   <Route path="/system-admin/crm/messages" element={<Navigate to="/admin/crm/messages" replace />} />
@@ -201,7 +218,7 @@ const App = () => {
                   <Route path="/system-admin/proxy" element={<AdminProxyPage />} />
                   <Route path="/system-admin/triggers" element={<AdminTriggersPage />} />
                   <Route path="/system-admin/cron" element={<AdminCronPage />} />
-                  <Route path="/system-admin/logs" element={<Navigate to="/system-admin?table=audit_logs" replace />} />
+                  <Route path="/system-admin/logs" element={<Navigate to="/system-admin?table=system_logs" replace />} />
                   <Route path="/system-admin/console" element={<AdminConsolePage />} />
                   <Route path="/system-admin/files" element={<AdminFilesPage />} />
                   <Route path="/greenland/*" element={<GreenlandApp />} />

@@ -11,9 +11,9 @@ interface ClientCardProps { client: Client | null; open: boolean; onOpenChange: 
 
 const getStatusColor = (status: string | null): string => {
   switch (status) {
-    case 'Выполнено': return 'bg-green-500/20 text-green-400 border-green-500/30';
-    case 'В работе': case 'Обслуживание': return 'bg-blue-500/20 text-blue-400 border-blue-500/30';
-    case 'Отказ': case 'Заблокировано': return 'bg-red-500/20 text-red-400 border-red-500/30';
+    case 'Выполнено': return 'bg-amber-500/20 text-amber-400 border-amber-500/30';
+    case 'В работе': case 'Обслуживание': return 'bg-amber-400/15 text-amber-200 border-amber-300/35';
+    case 'Отказ': case 'Заблокировано': return 'bg-white/10 text-white/80 border-white/25';
     case 'Инфо': case 'Расчет': return 'bg-yellow-500/20 text-yellow-400 border-yellow-500/30';
     case 'Договор': case 'Предоплата': case 'Тариф': return 'bg-purple-500/20 text-purple-400 border-purple-500/30';
     case 'Подбор Эксперта': case 'Эксперт': return 'bg-cyan-500/20 text-cyan-400 border-cyan-500/30';
@@ -23,7 +23,7 @@ const getStatusColor = (status: string | null): string => {
 
 const InfoRow: React.FC<{ label: string; value: string | null | undefined; icon?: React.ReactNode }> = ({ label, value, icon }) => {
   if (!value) return null;
-  return (<div className="flex items-start gap-3 py-2">{icon && <span className="text-muted-foreground mt-0.5">{icon}</span>}<div className="flex-1 min-w-0"><div className="text-xs text-muted-foreground">{label}</div><div className="text-sm break-words">{value}</div></div></div>);
+  return (<div className="flex items-start gap-3 py-2">{icon && <span className="text-muted-foreground mt-0.5">{icon}</span>}<div className="flex-1 min-w-0"><div className="text-sm text-muted-foreground">{label}</div><div className="text-sm break-words">{value}</div></div></div>);
 };
 
 const Section: React.FC<{ title: string; children: React.ReactNode }> = ({ title, children }) => (<div className="space-y-1"><h3 className="text-sm font-semibold text-primary">{title}</h3><div className="pl-1">{children}</div></div>);

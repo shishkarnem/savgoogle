@@ -17,6 +17,7 @@ import {
   Info
 } from 'lucide-react';
 import Rivets from '../Rivets';
+import { LiquidConfirmDialog } from '@/components/common/LiquidConfirmDialog';
 
 export interface CronTask {
   id: string;
@@ -61,6 +62,7 @@ export const CronScheduleManager: React.FC = () => {
   // Status & Notification feedback
   const [runningTaskId, setRunningTaskId] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<{ id: string; name: string } | null>(null);
 
   const fetchCrons = async () => {
     setLoading(true);
@@ -199,11 +201,14 @@ export const CronScheduleManager: React.FC = () => {
     }
   };
 
-  const handleDeleteTask = async (taskId: string, taskName: string) => {
-    if (!confirm(`Вы действительно хотите удалить задачу "${taskName}"?`)) return;
+  const handleDeleteTask = (taskId: string, taskName: string) => {
+    setDeleteTarget({ id: taskId, name: taskName });
+  };
 
+  const executeDeleteTask = async () => {
+    if (!deleteTarget) return;
     try {
-      const res = await fetch(`/api/admin/crons/${taskId}`, { method: 'DELETE' });
+      const res = await fetch(`/api/admin/crons/${deleteTarget.id}`, { method: 'DELETE' });
       const data = await res.json();
       if (data.success) {
         setStatusMessage({ text: data.message, type: 'success' });
@@ -213,6 +218,8 @@ export const CronScheduleManager: React.FC = () => {
       }
     } catch (err: any) {
       setStatusMessage({ text: `Ошибка удаления: ${err.message}`, type: 'error' });
+    } finally {
+      setDeleteTarget(null);
     }
   };
 
@@ -274,7 +281,7 @@ export const CronScheduleManager: React.FC = () => {
           </div>
           <button
             onClick={() => setStatusMessage(null)}
-            className="text-slate-400 hover:text-white text-xs px-2 py-1"
+            className="text-slate-400 hover:text-white text-sm px-2 py-1"
           >
             ✕
           </button>
@@ -305,7 +312,7 @@ export const CronScheduleManager: React.FC = () => {
                       <Edit3 className="w-4 h-4" />
                       Редактирование задачи: {task.id}
                     </span>
-                    <span className="text-xs text-slate-400 font-mono">ID: {task.id}</span>
+                    <span className="text-sm text-slate-400 font-mono">ID: {task.id}</span>
                   </div>
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -327,7 +334,7 @@ export const CronScheduleManager: React.FC = () => {
                         className="w-full backdrop-blur-md bg-black/50 border border-white/15 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-amber-400/60"
                       >
                         {CRON_PRESETS.map((p) => (
-                          <option key={p.value} value={p.value} className="bg-slate-900 text-white">
+                          <option key={p.value} value={p.value} className="bg-[#120d09] text-white">
                             {p.label}
                           </option>
                         ))}
@@ -339,7 +346,7 @@ export const CronScheduleManager: React.FC = () => {
                     <div className="space-y-1.5">
                       <label className="text-sm font-semibold text-slate-200 flex items-center justify-between">
                         <span>Cron-выражение:</span>
-                        <span className="text-xs text-amber-300 font-mono">5 полей: мин час день мес день_нед</span>
+                        <span className="text-sm text-amber-300 font-mono">5 полей: мин час день мес день_нед</span>
                       </label>
                       <input
                         type="text"
@@ -392,17 +399,17 @@ export const CronScheduleManager: React.FC = () => {
                       </h3>
 
                       <span
-                        className={`px-2.5 py-0.5 rounded-full text-xs font-mono border flex items-center gap-1.5 ${
+                        className={`px-2.5 py-0.5 rounded-full text-sm font-mono border flex items-center gap-1.5 ${
                           isActive
                             ? 'bg-white/[0.05] border-amber-400/40 text-amber-300'
                             : 'bg-white/[0.02] border-white/10 text-slate-400'
                         }`}
                       >
-                        <span className={`w-2 h-2 rounded-full ${isActive ? 'bg-amber-300 animate-pulse' : 'bg-slate-500'}`} />
-                        {isActive ? 'АКТИВЕН' : 'ПРИОСТАНОВЛЕН'}
+                        <span className={`w-2 h-2 rounded-full ${isActive ? 'bg-amber-300 animate-pulse' : 'bg-zinc-500'}`} />
+                        {isActive ? 'Активен' : 'Приостановлен'}
                       </span>
 
-                      <span className="text-xs font-mono text-slate-400 bg-white/[0.03] px-2 py-0.5 rounded border border-white/10">
+                      <span className="text-sm font-mono text-slate-400 bg-white/[0.03] px-2 py-0.5 rounded border border-white/10">
                         ID: {task.id}
                       </span>
                     </div>
@@ -412,7 +419,7 @@ export const CronScheduleManager: React.FC = () => {
                     </p>
 
                     {/* Metadata chips */}
-                    <div className="flex flex-wrap items-center gap-4 text-xs font-mono text-slate-300 pt-1">
+                    <div className="flex flex-wrap items-center gap-3 text-sm font-mono text-slate-300 pt-1">
                       <div className="flex items-center gap-1.5 bg-black/30 px-3 py-1.5 rounded-xl border border-white/10">
                         <Calendar className="w-3.5 h-3.5 text-amber-300" />
                         <span className="text-slate-400">Расписание:</span>
@@ -526,7 +533,7 @@ export const CronScheduleManager: React.FC = () => {
                 <label className="text-sm font-semibold text-slate-200">Шаблон частоты:</label>
                 <select
                   onChange={(e) => setNewSchedule(e.target.value)}
-                  className="w-full backdrop-blur-md bg-slate-900 border border-white/15 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-amber-400/60"
+                  className="w-full backdrop-blur-md bg-[#120d09] border border-white/15 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-amber-400/60"
                 >
                   {CRON_PRESETS.map((p) => (
                     <option key={p.value} value={p.value === 'custom' ? '0 3 * * *' : p.value}>
@@ -579,6 +586,15 @@ export const CronScheduleManager: React.FC = () => {
           </div>
         </div>
       )}
+
+      <LiquidConfirmDialog
+        open={Boolean(deleteTarget)}
+        title="Удаление Cron-задачи"
+        message={`Вы действительно хотите удалить задачу "${deleteTarget?.name || ''}"?`}
+        confirmLabel="Удалить"
+        onConfirm={executeDeleteTask}
+        onCancel={() => setDeleteTarget(null)}
+      />
     </div>
   );
 };

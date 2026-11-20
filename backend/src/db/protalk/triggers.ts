@@ -6,7 +6,7 @@
  * - trg_crm_updated_at on crm
  */
 
-import { PROTALK_USER_ID, PROTALK_DATABASE } from './client';
+import { PROTALK_USER_ID, PROTALK_DATABASE, resilientProTalkControlFetch } from './client';
 
 export interface ProTalkTrigger {
   name: string;
@@ -46,22 +46,26 @@ export const REQUIRED_TRIGGERS: ProTalkTrigger[] = [
 ];
 
 /**
- * Fetches all deployed triggers from BD ProTalk
+ * Fetches all deployed triggers from BD ProTalk (returns null on network failure)
  */
-export async function getDeployedTriggers(): Promise<any[]> {
+export async function getDeployedTriggers(): Promise<any[] | null> {
   try {
-    const res = await fetch(`https://db.pro-talk.ru/api/databases/${PROTALK_DATABASE}/triggers`, {
-      method: 'GET',
-      headers: {
-        'Content-Type': 'application/json',
-        'X-User-Id': PROTALK_USER_ID
+    const res = await resilientProTalkControlFetch(
+      `https://db.pro-talk.ru/api/databases/${PROTALK_DATABASE}/triggers`,
+      {
+        method: 'GET',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-User-Id': PROTALK_USER_ID
+        }
       }
-    });
-    if (!res.ok) return [];
-    return await res.json().catch(() => []);
-  } catch (err) {
-    console.warn('[ProTalk Triggers] Failed to fetch triggers:', err);
-    return [];
+    );
+    if (!res.ok) return null;
+    const data = await res.json().catch(() => null);
+    return Array.isArray(data) ? data : null;
+  } catch (err: any) {
+    console.warn(`[ProTalk Triggers] Triggers API unreachable after retries: ${err?.cause?.message || err?.message || 'timeout'}`);
+    return null;
   }
 }
 
@@ -71,24 +75,29 @@ export async function getDeployedTriggers(): Promise<any[]> {
 export async function ensureTriggersDeployed(): Promise<void> {
   try {
     const existing = await getDeployedTriggers();
+    if (!existing) return;
+
     const existingNames = new Set(existing.map((t: any) => t.name));
 
     for (const trg of REQUIRED_TRIGGERS) {
       if (!existingNames.has(trg.name)) {
         console.log(`[ProTalk Triggers] Deploying missing trigger: ${trg.name}...`);
         try {
-          const res = await fetch(`https://db.pro-talk.ru/api/databases/${PROTALK_DATABASE}/triggers`, {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              'X-User-Id': PROTALK_USER_ID
-            },
-            body: JSON.stringify(trg)
-          });
+          const res = await resilientProTalkControlFetch(
+            `https://db.pro-talk.ru/api/databases/${PROTALK_DATABASE}/triggers`,
+            {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                'X-User-Id': PROTALK_USER_ID
+              },
+              body: JSON.stringify(trg)
+            }
+          );
           const data = await res.json().catch(() => ({}));
           console.log(`[ProTalk Triggers] Deployed ${trg.name}:`, data);
         } catch (e: any) {
-          console.warn(`[ProTalk Triggers] Error deploying ${trg.name}:`, e.message);
+          console.warn(`[ProTalk Triggers] Error deploying ${trg.name}: ${e?.message || 'failed'}`);
         }
       }
     }

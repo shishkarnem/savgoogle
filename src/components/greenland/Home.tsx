@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { IMAGES } from '@/greenlandConstants';
+import { DIRECT_ASSETS } from '@/utils/fileStorage';
 import { Language, CityNode } from '@/types';
 import Rivets from '@/components/Rivets';
 import RealisticSmokeBackdrop from '@/components/RealisticSmokeBackdrop';
@@ -24,6 +25,7 @@ import {
   ArrowRight,
   CheckCircle2
 } from "lucide-react";
+import MobileGreenlandHomeView from '@/components/mobile/MobileGreenlandHomeView';
 
 interface HomeProps {
   lang: Language;
@@ -88,18 +90,34 @@ export const Home: React.FC<HomeProps> = ({ lang, mapImage, cities, t }) => {
   );
 
   return (
-    <div className="space-y-6">
-      {/* SEO Hidden Text Block */}
-      <div className="sr-only" aria-hidden="false">
-        <h1>AI-GreenLand — Цифровое государство ИИ-агентов и экспертов по автоматизации</h1>
-        <p>
-          AI-GreenLand — первое в мире цифровое государство, объединяющее экспертов по искусственному интеллекту,
-          разработчиков ИИ-агентов, партнёров и предпринимателей.
-        </p>
+    <div className="w-full">
+      {/* Mobile single-screen viewport with screen switcher (no page scroll against 3D model) */}
+      <div className="md:hidden w-full flex-1 flex flex-col overflow-hidden">
+        <MobileGreenlandHomeView
+          lang={lang}
+          mapImage={mapImage}
+          cities={cities}
+          t={t}
+          basePath={basePath}
+          navigate={navigate}
+          selectedCity={selectedCity}
+          setSelectedCity={setSelectedCity}
+        />
       </div>
 
-      {/* Hero Section — Liquid Glass Card with Rivets */}
-      <div className="liquid-bubble-plate border border-amber-400/35 rounded-2xl p-6 md:p-10 relative overflow-hidden shadow-2xl backdrop-blur-xl">
+      {/* Desktop layout: standard full sections */}
+      <div className="hidden md:block space-y-6">
+        {/* SEO Hidden Text Block */}
+        <div className="sr-only" aria-hidden="false">
+          <h1>AI-GreenLand — Цифровое государство ИИ-агентов и экспертов по автоматизации</h1>
+          <p>
+            AI-GreenLand — первое в мире цифровое государство, объединяющее экспертов по искусственному интеллекту,
+            разработчиков ИИ-агентов, партнёров и предпринимателей.
+          </p>
+        </div>
+
+        {/* Hero Section — Liquid Glass Card with Rivets */}
+        <div className="liquid-bubble-plate border border-amber-400/35 rounded-2xl p-6 md:p-10 relative overflow-hidden shadow-2xl backdrop-blur-xl">
         <span className="liquid-bubble-glare" />
         <RealisticSmokeBackdrop speed="slow" opacity={0.35} className="-top-4 -left-4 w-[calc(100%+32px)] h-[90px] pointer-events-none" />
         <Rivets />
@@ -144,7 +162,7 @@ export const Home: React.FC<HomeProps> = ({ lang, mapImage, cities, t }) => {
             className="lg:w-5/12 w-full cursor-pointer group"
             onClick={() => navigate(`${basePath}/immigration`)}
           >
-            <div className="relative w-full aspect-video rounded-2xl overflow-hidden border border-amber-400/40 group-hover:border-amber-300 transition-all duration-300 shadow-xl bg-gradient-to-tr from-amber-950/40 via-transparent to-red-950/30">
+            <div className="relative w-full aspect-video rounded-2xl overflow-hidden border border-amber-400/40 group-hover:border-amber-300 transition-all duration-300 shadow-xl bg-gradient-to-tr from-amber-950/40 via-transparent to-zinc-900/40">
               <img
                 src={IMAGES.HERO}
                 alt="Пейзаж ИИ-Гренландии"
@@ -570,7 +588,7 @@ export const Home: React.FC<HomeProps> = ({ lang, mapImage, cities, t }) => {
               {visibleFlagSection === "coat" && (
                 <div className="liquid-bubble-secondary p-5 rounded-xl border border-amber-400/30 animate-fadeIn flex flex-col sm:flex-row items-center gap-4">
                   <img
-                    src={IMAGES.GERB || IMAGES.LOGO || '/file/36/gerb.png'}
+                    src={IMAGES.GERB || IMAGES.LOGO || DIRECT_ASSETS.GREENLAND_GERB}
                     alt="Герб ИИ-Гренландии"
                     className="w-20 h-20 object-contain partner-gold-sepia-filter shrink-0 drop-shadow-[0_0_15px_rgba(245,158,11,0.5)]"
                   />
@@ -596,6 +614,7 @@ export const Home: React.FC<HomeProps> = ({ lang, mapImage, cities, t }) => {
             </div>
           </div>
         </div>
+      </div>
       </div>
     </div>
   );

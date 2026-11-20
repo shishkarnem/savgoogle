@@ -5,6 +5,7 @@ import ReactMarkdown from 'react-markdown';
 import { MiniatureNeonSphere } from '@/components/MiniatureNeonSphere';
 import { MiniAudioField } from '@/components/MiniAudioField';
 import { IMAGES } from '@/greenlandConstants';
+import { DIRECT_ASSETS } from '@/utils/fileStorage';
 import { protalkDb } from '@/integrations/protalk/client';
 
 interface ChatWidgetProps {
@@ -154,13 +155,13 @@ export const ChatWidget: React.FC<ChatWidgetProps> = ({ lang, appData }) => {
               {/* Gerb Logo with partner sepia filter */}
               <div className="w-10 h-10 rounded-2xl liquid-bubble-secondary flex items-center justify-center p-1 border border-amber-400/35 shadow-md shrink-0">
                 <img
-                  src={IMAGES.GERB || IMAGES.LOGO || '/file/36/gerb.png'}
+                  src={IMAGES.GERB || IMAGES.LOGO || DIRECT_ASSETS.GREENLAND_GERB}
                   alt="Герб ИИ-Гренландии"
                   className="w-full h-full object-contain partner-gold-sepia-filter"
                   onError={(e) => {
                     const target = e.currentTarget as HTMLImageElement;
-                    if (!target.src.includes('/file/31/gerb.png')) {
-                      target.src = '/file/31/gerb.png';
+                    if (target.src !== DIRECT_ASSETS.GREENLAND_GERB_FALLBACK) {
+                      target.src = DIRECT_ASSETS.GREENLAND_GERB_FALLBACK;
                     }
                   }}
                 />
@@ -259,17 +260,17 @@ export const ChatWidget: React.FC<ChatWidgetProps> = ({ lang, appData }) => {
             ) : (
               <>
                 <img
-                  src={IMAGES.GERB || IMAGES.LOGO || '/file/36/gerb.png'}
+                  src={IMAGES.GERB || IMAGES.LOGO || DIRECT_ASSETS.GREENLAND_GERB}
                   alt="Герб"
                   className="w-full h-full object-contain partner-logo-filter transition-transform duration-300 group-hover:scale-105"
                   onError={(e) => {
                     const target = e.currentTarget as HTMLImageElement;
-                    if (!target.src.includes('/file/31/gerb.png')) {
-                      target.src = '/file/31/gerb.png';
+                    if (target.src !== DIRECT_ASSETS.GREENLAND_GERB_FALLBACK) {
+                      target.src = DIRECT_ASSETS.GREENLAND_GERB_FALLBACK;
                     }
                   }}
                 />
-                <span className="absolute -bottom-1.5 z-20 px-1.5 py-0.5 rounded-full bg-zinc-950/85 border border-amber-400/80 text-[10px] font-black tracking-wider text-amber-300 shadow-[0_0_10px_rgba(245,158,11,0.6)] backdrop-blur-md">
+                <span className="absolute -bottom-1.5 z-20 px-1.5 py-0.5 rounded-full bg-zinc-950/85 border border-amber-400/80 text-sm font-black tracking-wider text-amber-300 shadow-[0_0_10px_rgba(245,158,11,0.6)] backdrop-blur-md">
                   AI
                 </span>
               </>

@@ -3,6 +3,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { Language, Theme } from '@/types';
 import { Plane, BookOpen, UserCircle, Home, Sun, Moon, ArrowLeft, LogIn, LogOut, Shield } from 'lucide-react';
 import { IMAGES } from '@/greenlandConstants';
+import { DIRECT_ASSETS } from '@/utils/fileStorage';
 import { TelegramProfile } from '@/hooks/useTelegramUser';
 import { protalkDb } from '@/integrations/protalk/client';
 
@@ -184,13 +185,13 @@ export const Navigation: React.FC<NavigationProps> = ({ lang, toggleLang, theme,
           title="На главную"
         >
           <img
-            src={IMAGES.LOGO || IMAGES.GERB || '/file/36/gerb.png'}
+            src={IMAGES.LOGO || IMAGES.GERB || DIRECT_ASSETS.GREENLAND_GERB}
             alt="Герб"
             className="w-full h-full object-contain partner-gold-sepia-filter transition-transform group-hover:scale-105 duration-300"
             onError={(e) => {
               const target = e.currentTarget as HTMLImageElement;
-              if (!target.src.includes('/file/31/gerb.png')) {
-                target.src = '/file/31/gerb.png';
+              if (target.src !== DIRECT_ASSETS.GREENLAND_GERB_FALLBACK) {
+                target.src = DIRECT_ASSETS.GREENLAND_GERB_FALLBACK;
               }
             }}
           />

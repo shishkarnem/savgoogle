@@ -4,7 +4,7 @@
  * - savai/system-stats (instant count of leads, crm clients, and tasks)
  */
 
-import { PROTALK_USER_ID, PROTALK_DATABASE } from './client';
+import { PROTALK_USER_ID, PROTALK_DATABASE, resilientProTalkControlFetch } from './client';
 
 export interface ProTalkEdgeFunction {
   id?: string;
@@ -32,22 +32,26 @@ export const STATS_EDGE_CODE = `
 `.trim();
 
 /**
- * Fetches all deployed edge functions from BD ProTalk
+ * Fetches all deployed edge functions from BD ProTalk (returns null on network failure)
  */
-export async function getDeployedEdgeFunctions(): Promise<any[]> {
+export async function getDeployedEdgeFunctions(): Promise<any[] | null> {
   try {
-    const res = await fetch(`https://db.pro-talk.ru/api/databases/${PROTALK_DATABASE}/functions`, {
-      method: 'GET',
-      headers: {
-        'Content-Type': 'application/json',
-        'X-User-Id': PROTALK_USER_ID
+    const res = await resilientProTalkControlFetch(
+      `https://db.pro-talk.ru/api/databases/${PROTALK_DATABASE}/functions`,
+      {
+        method: 'GET',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-User-Id': PROTALK_USER_ID
+        }
       }
-    });
-    if (!res.ok) return [];
-    return await res.json().catch(() => []);
-  } catch (err) {
-    console.warn('[ProTalk Edge] Failed to fetch functions:', err);
-    return [];
+    );
+    if (!res.ok) return null;
+    const data = await res.json().catch(() => null);
+    return Array.isArray(data) ? data : null;
+  } catch (err: any) {
+    console.warn(`[ProTalk Edge] Functions API unreachable after retries: ${err?.cause?.message || err?.message || 'timeout'}`);
+    return null;
   }
 }
 
@@ -57,25 +61,30 @@ export async function getDeployedEdgeFunctions(): Promise<any[]> {
 export async function ensureEdgeFunctionsDeployed(): Promise<void> {
   try {
     const existing = await getDeployedEdgeFunctions();
+    if (!existing) return;
+
     const existingSlugs = new Set(existing.map((f: any) => f.slug));
 
     if (!existingSlugs.has('system-stats')) {
       console.log('[ProTalk Edge] Deploying system-stats edge function...');
-      const res = await fetch(`https://db.pro-talk.ru/api/databases/${PROTALK_DATABASE}/functions`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-User-Id': PROTALK_USER_ID
-        },
-        body: JSON.stringify({
-          name: 'System Stats',
-          slug: 'system-stats',
-          runtime: 'edge',
-          methods: ['GET', 'POST'],
-          code: STATS_EDGE_CODE,
-          enabled: true
-        })
-      });
+      const res = await resilientProTalkControlFetch(
+        `https://db.pro-talk.ru/api/databases/${PROTALK_DATABASE}/functions`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-User-Id': PROTALK_USER_ID
+          },
+          body: JSON.stringify({
+            name: 'System Stats',
+            slug: 'system-stats',
+            runtime: 'edge',
+            methods: ['GET', 'POST'],
+            code: STATS_EDGE_CODE,
+            enabled: true
+          })
+        }
+      );
       const data = await res.json().catch(() => ({}));
       console.log('[ProTalk Edge] Deployed system-stats:', data);
     }
@@ -89,12 +98,17 @@ export async function ensureEdgeFunctionsDeployed(): Promise<void> {
  */
 export async function invokeSystemStatsEdge(): Promise<any> {
   try {
-    const res = await fetch(`https://db.pro-talk.ru/api/functions/${PROTALK_DATABASE}/system-stats`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json'
-      }
-    });
+    const res = await resilientProTalkControlFetch(
+      `https://db.pro-talk.ru/api/functions/${PROTALK_DATABASE}/system-stats`,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        }
+      },
+      10000,
+      1
+    );
     if (!res.ok) {
       throw new Error(`Edge invocation failed: ${res.status}`);
     }

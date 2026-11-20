@@ -1,9 +1,11 @@
+import { DIRECT_ASSETS } from './utils/fileStorage';
+
 export const IMAGES = {
-  FLAG: "/file/37/flaggerb.png",
-  LOGO: "/file/36/gerb.png",
-  GERB: "/file/36/gerb.png",
-  HERO: "/file/38/herocard.png",
-  MAP: "/file/34/map.jpg",
+  FLAG: DIRECT_ASSETS.GREENLAND_FLAG,
+  LOGO: DIRECT_ASSETS.GREENLAND_GERB,
+  GERB: DIRECT_ASSETS.GREENLAND_GERB,
+  HERO: DIRECT_ASSETS.GREENLAND_HERO,
+  MAP: DIRECT_ASSETS.GREENLAND_MAP,
 };
 
 export const CITIES = [

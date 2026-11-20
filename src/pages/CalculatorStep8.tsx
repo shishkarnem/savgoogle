@@ -232,7 +232,7 @@ const CalculatorStep8: React.FC = () => {
                     Открыть Telegram бот
                   </a>
                   
-                  <p className="text-xs text-muted-foreground mb-4">
+                  <p className="text-sm text-muted-foreground mb-4">
                     Если расчёт не пришёл, заполните{' '}
                     <a 
                       href="https://docs.google.com/forms/d/e/1FAIpQLSdSARiTa4zYB-sYseymb3Q0C1Y_dBh8oDLavON_2mTu8o574w/viewform"
@@ -275,7 +275,7 @@ const CalculatorStep8: React.FC = () => {
           <div className="steam-fade space-y-5 w-full">
             <div className="flex justify-between items-center border-b border-foreground/10 pb-3 mb-6">
               <h2 className="text-xl md:text-4xl text-primary">Калькулятор Замены</h2>
-              <button onClick={() => navigate('/')} className="text-primary underline text-xs md:text-base opacity-70 hover:opacity-100 transition-opacity">
+              <button onClick={() => navigate('/')} className="text-primary underline text-sm md:text-base opacity-70 hover:opacity-100 transition-opacity">
                 Вернуться
               </button>
             </div>
@@ -284,7 +284,7 @@ const CalculatorStep8: React.FC = () => {
               <Rivets />
               
               <div className="mb-6">
-                <div className="flex justify-between text-xs text-muted-foreground mb-2">
+                <div className="flex justify-between text-sm text-muted-foreground mb-2">
                   <span>Шаг 8 из 8</span>
                   <span>100%</span>
                 </div>
@@ -321,7 +321,7 @@ const CalculatorStep8: React.FC = () => {
                     </Button>
                   </div>
                   {promoResult && (
-                    <div className={`mt-2 text-xs ${promoResult.isValid ? 'text-green-400' : 'text-red-400'}`}>
+                    <div className={`mt-2 text-sm ${promoResult.isValid ? 'text-amber-400' : 'text-white/80'}`}>
                       {promoResult.isValid
                         ? `✅ Промокод активирован! Скидка ${promoResult.discountPercent}% от ${promoResult.partnerName}`
                         : '❌ Промокод не найден'}
@@ -350,7 +350,7 @@ const CalculatorStep8: React.FC = () => {
                         <span className="text-sm font-medium">Примерная стоимость:</span>
                         <span className="text-lg font-bold text-primary">
                           ≈ {estimatedCost.toLocaleString()}₽
-                          <span className="text-xs font-normal text-muted-foreground">/мес</span>
+                          <span className="text-sm font-normal text-muted-foreground">/мес</span>
                         </span>
                       </div>
                     </div>

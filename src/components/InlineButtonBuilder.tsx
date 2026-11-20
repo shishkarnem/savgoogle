@@ -29,10 +29,10 @@ const BUTTON_TYPE_LABELS: Record<InlineButtonType, { label: string; icon: React.
 };
 
 const BUTTON_STYLE_OPTIONS: { value: InlineButtonStyle; label: string; color: string; previewBg: string; previewBorder: string; previewText: string }[] = [
-  { value: 'default', label: '⬜ Default', color: 'text-muted-foreground', previewBg: 'bg-[#3390ec]/20', previewBorder: 'border-[#3390ec]/40', previewText: 'text-[#3390ec]' },
-  { value: 'primary', label: '🔵 Primary', color: 'text-blue-500', previewBg: 'bg-[#3390ec]/30', previewBorder: 'border-[#3390ec]/60', previewText: 'text-[#3390ec]' },
-  { value: 'success', label: '🟢 Success', color: 'text-green-500', previewBg: 'bg-green-500/20', previewBorder: 'border-green-500/40', previewText: 'text-green-400' },
-  { value: 'danger', label: '🔴 Danger', color: 'text-red-500', previewBg: 'bg-red-500/20', previewBorder: 'border-red-500/40', previewText: 'text-red-400' },
+  { value: 'default', label: '⬜ Обычная', color: 'text-white/80', previewBg: 'bg-white/10', previewBorder: 'border-white/25', previewText: 'text-white' },
+  { value: 'primary', label: '🟡 Золотая', color: 'text-amber-300', previewBg: 'bg-amber-500/20', previewBorder: 'border-amber-400/50', previewText: 'text-amber-200' },
+  { value: 'success', label: '✨ Светлая', color: 'text-amber-200', previewBg: 'bg-amber-400/15', previewBorder: 'border-amber-400/40', previewText: 'text-amber-300' },
+  { value: 'danger', label: '⚜️ Акцент', color: 'text-white/85', previewBg: 'bg-white/10', previewBorder: 'border-white/30', previewText: 'text-white' },
 ];
 
 function getStylePreview(style?: InlineButtonStyle) {
@@ -119,14 +119,14 @@ const InlineButtonBuilder: React.FC<InlineButtonBuilderProps> = ({ rows, onChang
     <div className="space-y-3 w-full min-w-0 overflow-x-hidden">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Label className="text-sm font-medium">Инлайн-кнопки</Label>
-        <Button variant="outline" size="sm" onClick={addRow} className="gap-1 h-7 text-xs w-full sm:w-auto">
+        <Button variant="outline" size="sm" onClick={addRow} className="gap-1 h-7 text-sm w-full sm:w-auto">
           <Plus className="w-3 h-3" />
           Новый ряд
         </Button>
       </div>
 
       {rows.length === 0 && (
-        <p className="text-xs text-muted-foreground py-2">
+        <p className="text-sm text-muted-foreground py-2">
           Нет инлайн-кнопок. Нажмите "Новый ряд" для добавления.
         </p>
       )}
@@ -139,7 +139,7 @@ const InlineButtonBuilder: React.FC<InlineButtonBuilderProps> = ({ rows, onChang
           onDrop={() => handleDrop(rowIdx)}
         >
           <div className="flex items-center justify-between mb-1">
-            <span className="text-[10px] text-muted-foreground uppercase tracking-wide">
+            <span className="text-sm text-muted-foreground tracking-wide">
               Ряд {rowIdx + 1}
             </span>
             <div className="flex items-center gap-1">
@@ -147,7 +147,7 @@ const InlineButtonBuilder: React.FC<InlineButtonBuilderProps> = ({ rows, onChang
                 variant="ghost"
                 size="sm"
                 onClick={() => addButton(rowIdx)}
-                className="h-6 px-2 text-[10px] gap-1"
+                className="h-6 px-2 text-sm gap-1"
               >
                 <ArrowRight className="w-3 h-3" />
                 В этот ряд
@@ -172,7 +172,7 @@ const InlineButtonBuilder: React.FC<InlineButtonBuilderProps> = ({ rows, onChang
                   key={btn.id}
                   draggable
                   onDragStart={() => handleDragStart(rowIdx, btnIdx)}
-                  className={`flex items-center gap-1 ${styleInfo.previewBg} border ${styleInfo.previewBorder} rounded px-2 py-1 text-xs cursor-grab active:cursor-grabbing`}
+                  className={`flex items-center gap-1 ${styleInfo.previewBg} border ${styleInfo.previewBorder} rounded px-2 py-1 text-sm cursor-grab active:cursor-grabbing`}
                 >
                   <GripVertical className="w-3 h-3 text-muted-foreground" />
                   {BUTTON_TYPE_LABELS[btn.type].icon}
@@ -196,12 +196,12 @@ const InlineButtonBuilder: React.FC<InlineButtonBuilderProps> = ({ rows, onChang
                       updateButton(rowIdx, btnIdx, updates);
                     }}
                   >
-                    <SelectTrigger className="w-full sm:w-24 h-7 text-xs">
+                    <SelectTrigger className="w-full sm:w-24 h-7 text-sm">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
                       {Object.entries(BUTTON_TYPE_LABELS).map(([key, { label }]) => (
-                        <SelectItem key={key} value={key} className="text-xs">{label}</SelectItem>
+                        <SelectItem key={key} value={key} className="text-sm">{label}</SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
@@ -209,18 +209,18 @@ const InlineButtonBuilder: React.FC<InlineButtonBuilderProps> = ({ rows, onChang
                     value={btn.text}
                     onChange={(e) => updateButton(rowIdx, btnIdx, { text: e.target.value })}
                     placeholder="Текст кнопки"
-                    className="flex-1 min-w-0 h-7 text-xs"
+                    className="flex-1 min-w-0 h-7 text-sm"
                   />
                   <Select
                     value={btn.style || 'default'}
                     onValueChange={(v: InlineButtonStyle) => updateButton(rowIdx, btnIdx, { style: v })}
                   >
-                    <SelectTrigger className="w-full sm:w-28 h-7 text-xs">
+                    <SelectTrigger className="w-full sm:w-28 h-7 text-sm">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
                       {BUTTON_STYLE_OPTIONS.map(({ value, label }) => (
-                        <SelectItem key={value} value={value} className="text-xs">{label}</SelectItem>
+                        <SelectItem key={value} value={value} className="text-sm">{label}</SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
@@ -238,7 +238,7 @@ const InlineButtonBuilder: React.FC<InlineButtonBuilderProps> = ({ rows, onChang
                     value={btn.url || ''}
                     onChange={(e) => updateButton(rowIdx, btnIdx, { url: e.target.value })}
                     placeholder="https://example.com"
-                    className="h-7 text-xs"
+                    className="h-7 text-sm"
                   />
                 )}
                 {btn.type === 'webapp' && (
@@ -246,7 +246,7 @@ const InlineButtonBuilder: React.FC<InlineButtonBuilderProps> = ({ rows, onChang
                     value={btn.url || ''}
                     onChange={(e) => updateButton(rowIdx, btnIdx, { url: e.target.value })}
                     placeholder="https://webapp.example.com"
-                    className="h-7 text-xs"
+                    className="h-7 text-sm"
                   />
                 )}
                 {btn.type === 'text' && (
@@ -254,7 +254,7 @@ const InlineButtonBuilder: React.FC<InlineButtonBuilderProps> = ({ rows, onChang
                     value={btn.callbackData || ''}
                     onChange={(e) => updateButton(rowIdx, btnIdx, { callbackData: e.target.value })}
                     placeholder="callback_data"
-                    className="h-7 text-xs"
+                    className="h-7 text-sm"
                   />
                 )}
               </div>
@@ -266,7 +266,7 @@ const InlineButtonBuilder: React.FC<InlineButtonBuilderProps> = ({ rows, onChang
       {/* Drop zone for new row */}
       {rows.length > 0 && dragSource && (
         <div
-          className="border-2 border-dashed border-primary/30 rounded-lg p-3 text-center text-xs text-muted-foreground"
+          className="border-2 border-dashed border-primary/30 rounded-lg p-3 text-center text-sm text-muted-foreground"
           onDragOver={(e) => e.preventDefault()}
           onDrop={() => {
             if (dragSource) {
@@ -283,7 +283,7 @@ const InlineButtonBuilder: React.FC<InlineButtonBuilderProps> = ({ rows, onChang
       {/* Preview */}
       {rows.length > 0 && (
         <div className="mt-3">
-          <Label className="text-xs text-muted-foreground mb-1 block">Превью кнопок:</Label>
+          <Label className="text-sm text-muted-foreground mb-1 block">Превью кнопок:</Label>
           <div className="bg-[#1a1a1a] rounded-lg p-3 space-y-1 overflow-x-hidden">
             {rows.map((row) => (
               <div key={row.id} className="flex gap-1 flex-wrap">
@@ -292,7 +292,7 @@ const InlineButtonBuilder: React.FC<InlineButtonBuilderProps> = ({ rows, onChang
                   return (
                     <div
                       key={btn.id}
-                      className={`flex-1 min-w-[90px] text-center py-1.5 px-2 rounded ${styleInfo.previewBg} border ${styleInfo.previewBorder} text-xs ${styleInfo.previewText} truncate`}
+                      className={`flex-1 min-w-[90px] text-center py-1.5 px-2 rounded ${styleInfo.previewBg} border ${styleInfo.previewBorder} text-sm ${styleInfo.previewText} truncate`}
                     >
                       {btn.type === 'link' && '🔗 '}
                       {btn.type === 'webapp' && '🌐 '}
@@ -307,7 +307,7 @@ const InlineButtonBuilder: React.FC<InlineButtonBuilderProps> = ({ rows, onChang
       )}
 
       {/* Text command help */}
-      <div className="text-[10px] text-muted-foreground space-y-0.5 mt-2 break-words [&_code]:break-all">
+      <div className="text-sm text-muted-foreground space-y-0.5 mt-2 break-words [&_code]:break-all">
         <p><b>Текстовые команды кнопок:</b></p>
         <p><code>{'##INLINE:[🔵кнопка 1;🔴кнопка 2],[🟢кнопка 3;кнопка 4]##'}</code></p>
         <p><code>{'##INLINE:кнопка(url:https://...);кнопка(webapp:https://...)##'}</code></p>

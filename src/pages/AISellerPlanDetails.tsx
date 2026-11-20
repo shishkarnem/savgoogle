@@ -168,13 +168,13 @@ const AISellerPlanDetails: React.FC = () => {
                   <h2 className="text-2xl md:text-3xl bg-gradient-to-r from-amber-200 via-yellow-300 to-amber-200 bg-clip-text text-transparent font-bold">
                     Архитектура {selectedPlan}
                   </h2>
-                  <span className="text-xs text-white/70 font-normal">
+                  <span className="text-sm text-white/70 font-normal">
                     Детальная спецификация программного комплекса
                   </span>
                 </div>
               </div>
 
-              <span className="text-xs sm:text-sm px-3.5 py-1.5 rounded-full border border-amber-300/40 text-amber-200 backdrop-blur-md bg-black/60 font-semibold">
+              <span className="text-sm sm:text-sm px-3.5 py-1.5 rounded-full border border-amber-300/40 text-amber-200 backdrop-blur-md bg-black/60 font-semibold">
                 {isOnetime ? 'Единоразовая разработка' : 'Ежемесячный тариф'}
               </span>
             </div>

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { getStorageFile } from '../utils/fileStorage';
+import { DIRECT_ASSETS, getDirectFileUrl } from '../utils/fileStorage';
 
 const FPS = 30;
 const FRAME_MIN_INTERVAL = 1000 / FPS; // ~33.33ms
@@ -31,7 +31,7 @@ export const BackgroundArtwork: React.FC<BackgroundArtworkProps> = ({ onReady })
   });
 
   // Minimal base scale to maximize visible area and prevent aggressive cropping
-  const [bgTransform, setBgTransform] = useState<string>('scale(1.03) translate3d(0, 0, 0)');
+  const containerRef = useRef<HTMLDivElement>(null);
   const lastFrameTimeRef = useRef<number>(0);
   const animFrameRef = useRef<number | null>(null);
 
@@ -55,11 +55,11 @@ export const BackgroundArtwork: React.FC<BackgroundArtworkProps> = ({ onReady })
     return () => window.removeEventListener('resize', handleResize);
   }, []);
 
-  // Direct canonical video stream URLs from file_storage
-  const desktopVideoSrc = '/file/18/steamcity1080mini.mp4';
-  const mobileVideoSrc = '/file/17/steammobile1080mini.mp4';
-  const desktopPoster = '/file/9/steamcity.png';
-  const mobilePoster = '/file/10/steamcitymobile.png';
+  // Direct full cloud video stream URLs from file_storage
+  const desktopVideoSrc = getDirectFileUrl(18, DIRECT_ASSETS.STEAM_CITY_VIDEO);
+  const mobileVideoSrc = getDirectFileUrl(17, DIRECT_ASSETS.STEAM_MOBILE_VIDEO);
+  const desktopPoster = getDirectFileUrl(9, DIRECT_ASSETS.STEAM_CITY_POSTER);
+  const mobilePoster = getDirectFileUrl(10, DIRECT_ASSETS.STEAM_MOBILE_POSTER);
 
   // Autostart video playback reliably with user gesture and event fallbacks
   useEffect(() => {
@@ -118,7 +118,7 @@ export const BackgroundArtwork: React.FC<BackgroundArtworkProps> = ({ onReady })
     };
   }, [isMobile, notifyReady]);
 
-  // Parallax animation loop
+  // Parallax animation loop with direct DOM transform (zero React state updates)
   useEffect(() => {
     const handleMouseMove = (e: MouseEvent) => {
       if (isMobile) return;
@@ -148,39 +148,37 @@ export const BackgroundArtwork: React.FC<BackgroundArtworkProps> = ({ onReady })
 
     const animate = (timestamp: number) => {
       if (!active) return;
+      if (document.hidden) {
+        animFrameRef.current = requestAnimationFrame(animate);
+        return;
+      }
 
       const elapsed = timestamp - lastFrameTimeRef.current;
       if (elapsed >= FRAME_MIN_INTERVAL) {
         lastFrameTimeRef.current = timestamp - (elapsed % FRAME_MIN_INTERVAL);
 
-        if (isMobile) {
-          // Minimal mobile parallax on scroll to preserve full frame
-          mouseRef.current.curScrollProgress +=
-            (mouseRef.current.scrollProgress - mouseRef.current.curScrollProgress) * 0.08;
-          const p = mouseRef.current.curScrollProgress;
+        if (containerRef.current) {
+          if (isMobile) {
+            mouseRef.current.curScrollProgress +=
+              (mouseRef.current.scrollProgress - mouseRef.current.curScrollProgress) * 0.08;
+            const p = mouseRef.current.curScrollProgress;
+            const archScale = Math.sin(p * Math.PI) * 0.015;
+            const scale = 1.02 + archScale;
+            const transY = -p * 10;
+            containerRef.current.style.transform = `scale(${scale.toFixed(4)}) translate3d(0, ${transY.toFixed(2)}px, 0)`;
+          } else {
+            mouseRef.current.currentY +=
+              (mouseRef.current.targetY - mouseRef.current.currentY) * 0.05;
+            mouseRef.current.currentX +=
+              (mouseRef.current.targetX - mouseRef.current.currentX) * 0.05;
 
-          const archScale = Math.sin(p * Math.PI) * 0.015;
-          const scale = 1.02 + archScale;
-          const transY = -p * 10;
-
-          setBgTransform(`scale(${scale.toFixed(4)}) translate3d(0, ${transY.toFixed(2)}px, 0)`);
-        } else {
-          // Subtle desktop mouse and scroll parallax with minimal zoom
-          mouseRef.current.currentY +=
-            (mouseRef.current.targetY - mouseRef.current.currentY) * 0.05;
-          mouseRef.current.currentX +=
-            (mouseRef.current.targetX - mouseRef.current.currentX) * 0.05;
-
-          const curY = mouseRef.current.currentY;
-          const curX = mouseRef.current.currentX;
-
-          const transY = curY * -8;
-          const transX = curX * -8;
-          const scale = 1.02 + Math.abs(curY) * 0.015 + Math.abs(curX) * 0.01;
-
-          setBgTransform(
-            `scale(${scale.toFixed(4)}) translate3d(${transX.toFixed(2)}px, ${transY.toFixed(2)}px, 0)`
-          );
+            const curY = mouseRef.current.currentY;
+            const curX = mouseRef.current.currentX;
+            const transY = curY * -8;
+            const transX = curX * -8;
+            const scale = 1.02 + Math.abs(curY) * 0.015 + Math.abs(curX) * 0.01;
+            containerRef.current.style.transform = `scale(${scale.toFixed(4)}) translate3d(${transX.toFixed(2)}px, ${transY.toFixed(2)}px, 0)`;
+          }
         }
       }
 
@@ -205,11 +203,12 @@ export const BackgroundArtwork: React.FC<BackgroundArtworkProps> = ({ onReady })
       className="fixed inset-0 w-full h-full pointer-events-none overflow-hidden select-none z-0 bg-black"
       aria-hidden="true"
     >
-      {/* Optimized viewport container minimizing cropping while keeping parallax smooth */}
+      {/* Optimized viewport container with direct GPU transform */}
       <div
-        className="absolute -top-[12px] -left-[12px] w-[calc(100%+24px)] h-[calc(100%+24px)] will-change-transform transition-transform duration-100 ease-out"
+        ref={containerRef}
+        className="absolute -top-[12px] -left-[12px] w-[calc(100%+24px)] h-[calc(100%+24px)] will-change-transform"
         style={{
-          transform: bgTransform,
+          transform: 'scale(1.03) translate3d(0, 0, 0)',
           transformOrigin: 'center center'
         }}
       >

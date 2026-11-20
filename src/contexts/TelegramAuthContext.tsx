@@ -251,9 +251,13 @@ export const TelegramAuthProvider: React.FC<{ children: ReactNode }> = ({ childr
         if (status && response?.response?.phone_number) {
           const phoneNumber = response.response.phone_number;
           if (profile?.id) {
+            const token = localStorage.getItem('sav_auth_token');
             await fetch(`/api/v1/users/${profile.id}`, {
               method: 'PATCH',
-              headers: { 'Content-Type': 'application/json' },
+              headers: {
+                'Content-Type': 'application/json',
+                ...(token ? { Authorization: `Bearer ${token}` } : {})
+              },
               body: JSON.stringify({ phone: phoneNumber })
             });
             await refreshProfile();
@@ -270,9 +274,13 @@ export const TelegramAuthProvider: React.FC<{ children: ReactNode }> = ({ childr
         if (status && response?.location) {
           const { latitude, longitude } = response.location;
           if (profile?.id) {
+            const token = localStorage.getItem('sav_auth_token');
             await fetch(`/api/v1/users/${profile.id}`, {
               method: 'PATCH',
-              headers: { 'Content-Type': 'application/json' },
+              headers: {
+                'Content-Type': 'application/json',
+                ...(token ? { Authorization: `Bearer ${token}` } : {})
+              },
               body: JSON.stringify({ latitude, longitude })
             });
             await refreshProfile();

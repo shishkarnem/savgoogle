@@ -1,7 +1,7 @@
 import { Router, Request, Response } from 'express';
-import { query, runSql, executeQuery, PROTALK_CORE_TABLES } from '../db/database';
+import { query, getOne, runSql, PROTALK_CORE_TABLES } from '../db/database';
+import { resilientProTalkControlFetch } from '../db/protalk/client';
 import {
-  getCronTasksRegistry,
   getCronTasksRegistryAsync,
   updateCronTaskSchedule,
   toggleCronTaskStatus,
@@ -18,10 +18,74 @@ import {
   restoreFullJsonBackup,
   exportSourceCodeZip
 } from './dbBackupUtils';
-import { getTelegramBotConfig, cleanTelegramBaseUrl, PROXY_PRESETS } from '../services/telegramNotifier';
+import {
+  getTelegramBotConfigAsync,
+  normalizeTelegramBotToken,
+  verifyTelegramBotToken,
+  cleanTelegramBaseUrl,
+  PROXY_PRESETS
+} from '../services/telegram';
 import { executeDatabaseBackup } from '../services/databaseBackup';
 
+import {
+  requireAdminAuth,
+  issueAdminSessionCookie,
+  clearAdminSessionCookie,
+  isAdminRequestAuthenticated
+} from '../utils/adminAuth';
+
 const router = Router();
+
+// Public Version Endpoint & Admin Session Management (before requireAdminAuth)
+router.get('/app-version', async (_req: Request, res: Response) => {
+  try {
+    res.setHeader('Cache-Control', 'no-store');
+    const row = await getOne<{ ru: string }>("SELECT ru FROM site_text WHERE key = 'app_version'");
+    const version = (row && row.ru) ? row.ru.trim() : 'v.2.38';
+    res.json({ success: true, version });
+  } catch {
+    res.json({ success: true, version: 'v.2.38' });
+  }
+});
+
+router.get('/session', (req: Request, res: Response) => {
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({ success: true, authenticated: isAdminRequestAuthenticated(req) });
+});
+
+router.post('/logout', (_req: Request, res: Response) => {
+  clearAdminSessionCookie(res);
+  res.json({ success: true, authenticated: false });
+});
+
+// Verify Access PIN / Password for System Admin
+router.post('/verify-access', async (req: Request, res: Response) => {
+  try {
+    const { pin, password } = req.body || {};
+    const input = String(pin || password || '').trim();
+    const validCodes = ['wkL35eTm', '2026', '72220', 'sav2026', 'admin', 'savadmin'];
+
+    let isDbAdmin = false;
+    try {
+      const adminUsers = await query(`SELECT telegram_id, username FROM users WHERE role IN ('ADMIN', 'SUPERADMIN')`);
+      if (adminUsers.some((u: any) => u.telegram_id === input || u.username === input)) {
+        isDbAdmin = true;
+      }
+    } catch {}
+
+    if (validCodes.includes(input) || validCodes.map(c => c.toLowerCase()).includes(input.toLowerCase()) || isDbAdmin) {
+      const token = issueAdminSessionCookie(res);
+      return res.json({ success: true, token, message: 'Доступ подтвержден' });
+    }
+
+    return res.status(401).json({ success: false, error: 'Неверный код доступа' });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// Protect all subsequent /api/admin/* endpoints with server-side session verification
+router.use(requireAdminAuth);
 
 // 1. Get List of All Tables in Database (Fast parallel async fetch)
 router.get('/tables', async (req: Request, res: Response) => {
@@ -62,13 +126,19 @@ router.get('/tables', async (req: Request, res: Response) => {
   }
 });
 
-// 2. Get Contents and Columns of a Specific Table (Fast non-blocking async query)
+// 2. Get Contents and Columns of a Specific Table (Fast parallel non-blocking async query)
 router.get('/table/:tableName', async (req: Request, res: Response) => {
   try {
     const { tableName } = req.params;
     if (!/^[a-zA-Z0-9_]+$/.test(tableName)) {
       return res.status(400).json({ success: false, error: 'Invalid table name' });
     }
+
+    const reqLimit = Number(req.query.limit);
+    const reqOffset = Math.max(0, Number(req.query.offset) || 0);
+    const isLight = req.query.light === '1' || req.query.light === 'true';
+    const defaultLimit = tableName === 'protalk_logs' ? 2000 : 500;
+    const limit = reqLimit > 0 ? Math.min(reqLimit, 2000) : defaultLimit;
 
     const schemaRes = await query(`
       SELECT column_name as name, data_type as type, 
@@ -89,13 +159,23 @@ router.get('/table/:tableName', async (req: Request, res: Response) => {
       orderClause = 'ORDER BY created_at DESC';
     }
 
-    const limit = tableName === 'protalk_logs' ? 2000 : 500;
-    const rows = await query(`SELECT * FROM "${tableName}" ${orderClause} LIMIT ${limit}`);
+    let selectCols = '*';
+    if (isLight && tableName === 'marketplace_products') {
+      selectCols = 'id, tilda_uid, sku, name, category, niche, brand, short_description, price, max_price, period, image_url, demo_url, url, seo_title, seo_descr, is_popular, rating, sales_count, setup_time, created_at, updated_at';
+    }
+
+    const [rows, countRes] = await Promise.all([
+      query(`SELECT ${selectCols} FROM "${tableName}" ${orderClause} LIMIT ${limit} OFFSET ${reqOffset}`),
+      query(`SELECT COUNT(*) as total FROM "${tableName}"`).catch(() => [])
+    ]);
+
+    const totalCount = Number(countRes?.[0]?.total ?? rows.length);
 
     res.json({
       success: true,
       tableName,
       rowCount: rows.length,
+      totalCount,
       columns: schemaRes,
       rows: sanitizeRows(rows)
     });
@@ -265,10 +345,10 @@ router.get('/crons', async (req: Request, res: Response) => {
 });
 
 // 7.1 Toggle Cron Task Status (Active / Inactive)
-router.post('/crons/:id/toggle', (req: Request, res: Response) => {
+router.post('/crons/:id/toggle', async (req: Request, res: Response) => {
   try {
     const { id } = req.params;
-    const result = toggleCronTaskStatus(id);
+    const result = await toggleCronTaskStatus(id);
     if (!result.success) {
       return res.status(404).json(result);
     }
@@ -279,14 +359,14 @@ router.post('/crons/:id/toggle', (req: Request, res: Response) => {
 });
 
 // 7.2 Update Cron Task Schedule
-router.post('/crons/:id/schedule', (req: Request, res: Response) => {
+router.post('/crons/:id/schedule', async (req: Request, res: Response) => {
   try {
     const { id } = req.params;
     const { schedule } = req.body;
     if (!schedule) {
       return res.status(400).json({ success: false, error: 'Расписание cron обязательно' });
     }
-    const result = updateCronTaskSchedule(id, schedule);
+    const result = await updateCronTaskSchedule(id, schedule);
     if (!result.success) {
       return res.status(400).json(result);
     }
@@ -308,13 +388,13 @@ router.post('/crons/:id/run', async (req: Request, res: Response) => {
 });
 
 // 7.4 Create New Cron Task
-router.post('/crons', (req: Request, res: Response) => {
+router.post('/crons', async (req: Request, res: Response) => {
   try {
     const { name, schedule, description } = req.body;
     if (!name || !schedule) {
       return res.status(400).json({ success: false, error: 'Имя и расписание обязательны' });
     }
-    const result = createNewCronTask(name, schedule, description);
+    const result = await createNewCronTask(name, schedule, description);
     if (!result.success) {
       return res.status(400).json(result);
     }
@@ -325,20 +405,30 @@ router.post('/crons', (req: Request, res: Response) => {
 });
 
 // 7.5 Delete Cron Task
-router.delete('/crons/:id', (req: Request, res: Response) => {
+router.delete('/crons/:id', async (req: Request, res: Response) => {
   try {
     const { id } = req.params;
-    const result = deleteCronTask(id);
+    const result = await deleteCronTask(id);
     res.json(result);
   } catch (err: any) {
     res.status(500).json({ success: false, error: err.message });
   }
 });
 
-// 8. Get Trigger Audit Logs
+// 8. Get System / Trigger Audit Logs (reads from system_logs in BD ProTalk)
 router.get('/audit-logs', async (req: Request, res: Response) => {
   try {
-    const logs = await query(`SELECT * FROM audit_logs ORDER BY timestamp DESC LIMIT 200`);
+    const logs = await query(`
+      SELECT id,
+             COALESCE(level, 'INFO') as action,
+             COALESCE(source, 'system_logs') as table_name,
+             id as record_id,
+             message as new_data,
+             created_at as timestamp
+      FROM system_logs
+      ORDER BY created_at DESC
+      LIMIT 200
+    `);
     res.json({ success: true, logs });
   } catch (err: any) {
     res.status(500).json({ success: false, error: err.message });
@@ -396,7 +486,7 @@ router.post('/table/:tableName/column', async (req: Request, res: Response) => {
 });
 
 // 11. Tables Status in BD ProTalk PostgreSQL
-router.get(['/protalk/tables-status', '/sqlite/tables-status', '/database/tables-status'], async (req: Request, res: Response) => {
+router.get(['/protalk/tables-status', '/database/tables-status'], async (req: Request, res: Response) => {
   try {
     const [statRows, colRows] = await Promise.all([
       query(`SELECT relname as name, n_live_tup as count FROM pg_stat_user_tables ORDER BY relname ASC;`).catch(() => []),
@@ -426,9 +516,7 @@ router.get(['/protalk/tables-status', '/sqlite/tables-status', '/database/tables
       return {
         name: tableName,
         existsInProTalk: hasTable,
-        existsInSqlite: hasTable, // Backward-compatibility
         rowCount: count,
-        sqliteRowCount: count, // Backward-compatibility
         columnsCount: cols.length,
         columns: cols
       };
@@ -440,33 +528,7 @@ router.get(['/protalk/tables-status', '/sqlite/tables-status', '/database/tables
   }
 });
 
-// Verify Access PIN / Password for System Admin
-router.post('/verify-access', async (req: Request, res: Response) => {
-  try {
-    const { pin, password } = req.body;
-    const input = String(pin || password || '').trim();
 
-    // Accepted access pins / passwords including wkL35eTm
-    const validCodes = ['wkL35eTm', '2026', '72220', 'sav2026', 'admin', 'savadmin'];
-    
-    // Also check if matches any admin in sav_crm_admins or users
-    let isDbAdmin = false;
-    try {
-      const adminUsers = await query(`SELECT * FROM users WHERE role IN ('ADMIN', 'SUPERADMIN')`);
-      if (adminUsers.some((u: any) => u.telegram_id === input || u.username === input)) {
-        isDbAdmin = true;
-      }
-    } catch (e) {}
-
-    if (validCodes.includes(input) || validCodes.map(c => c.toLowerCase()).includes(input.toLowerCase()) || isDbAdmin) {
-      return res.json({ success: true, message: 'Доступ подтвержден' });
-    }
-
-    return res.status(401).json({ success: false, error: 'Неверный код доступа' });
-  } catch (err: any) {
-    res.status(500).json({ success: false, error: err.message });
-  }
-});
 
 // ==========================================
 // 12. DATABASE IMPORT / EXPORT / BACKUP / RESTORE
@@ -581,10 +643,10 @@ router.get(['/export/code-zip', '/database/export/code-zip'], async (req: Reques
 // 13. TELEGRAM BOT & PROXY GATEWAY SETTINGS
 // ==========================================
 
-// 13.1. GET Bot & Proxy Settings (masked token)
-router.get('/bot-settings', (req: Request, res: Response) => {
+// 13.1. GET Bot & Proxy Settings (authoritative read from PostgreSQL, masked token)
+router.get('/bot-settings', async (req: Request, res: Response) => {
   try {
-    const config = getTelegramBotConfig();
+    const config = await getTelegramBotConfigAsync();
     const rawToken = config.botToken || '';
 
     const maskedToken = rawToken.length > 12
@@ -593,7 +655,7 @@ router.get('/bot-settings', (req: Request, res: Response) => {
 
     res.json({
       success: true,
-      botUsername: config.botUsername || '@SAV_AI_Sales_Bot',
+      botUsername: config.botUsername || '@SAV_AIbot',
       proxyType: config.proxyType || 'dialog_ai',
       apiBaseUrl: config.apiBaseUrl || PROXY_PRESETS.dialog_ai,
       adminTelegramId: config.adminTelegramId || '169262990',
@@ -609,28 +671,47 @@ router.get('/bot-settings', (req: Request, res: Response) => {
 router.post('/bot-settings', async (req: Request, res: Response) => {
   try {
     const { botToken, botUsername, proxyType, apiBaseUrl, adminTelegramId } = req.body;
-    const current = getTelegramBotConfig();
+    const current = await getTelegramBotConfigAsync();
 
+    let resolvedProxyType = proxyType || current.proxyType || 'dialog_ai';
     let resolvedBaseUrl = PROXY_PRESETS.dialog_ai;
-    if (proxyType === 'dialog_ai') {
+    if (resolvedProxyType === 'dialog_ai') {
       resolvedBaseUrl = PROXY_PRESETS.dialog_ai;
-    } else if (proxyType === 'direct') {
+    } else if (resolvedProxyType === 'direct') {
       resolvedBaseUrl = PROXY_PRESETS.direct;
-    } else if (proxyType === 'custom_cloudflare') {
-      resolvedBaseUrl = cleanTelegramBaseUrl(apiBaseUrl || '');
+    } else if (resolvedProxyType === 'custom_cloudflare') {
+      resolvedBaseUrl = cleanTelegramBaseUrl(apiBaseUrl || current.apiBaseUrl || '');
     }
 
-    const finalToken = (!botToken || String(botToken).includes('•••'))
-      ? current.botToken
-      : String(botToken).trim();
+    const incomingToken = typeof botToken === 'string' ? normalizeTelegramBotToken(botToken) : '';
+    const hasNewToken = Boolean(incomingToken) && !incomingToken.includes('•');
+    const finalToken = hasNewToken ? incomingToken : current.botToken;
+
+    if (!finalToken || !finalToken.includes(':')) {
+      return res.status(400).json({
+        success: false,
+        error: 'Некорректный формат токена Telegram-бота (ожидается вид 123456789:ABC...)'
+      });
+    }
+
+    // Check Telegram API connectivity with saved/entered token (non-blocking if offline)
+    const verifyRes = await verifyTelegramBotToken(finalToken, resolvedBaseUrl).catch(() => ({
+      ok: false,
+      error: 'Проверка связи не выполнена'
+    }));
+
+    const resolvedUsername = (typeof botUsername === 'string' && botUsername.trim())
+      ? botUsername.trim()
+      : (verifyRes.ok && verifyRes.username ? verifyRes.username : current.botUsername || '@SAV_AIbot');
 
     const updated = {
-      ...current,
       botToken: finalToken,
-      botUsername: botUsername?.trim() || current.botUsername || '@SAV_AI_Sales_Bot',
-      proxyType: proxyType || 'dialog_ai',
+      botUsername: resolvedUsername,
+      proxyType: resolvedProxyType,
       apiBaseUrl: resolvedBaseUrl,
-      adminTelegramId: adminTelegramId?.trim() || current.adminTelegramId || '169262990'
+      adminTelegramId: (typeof adminTelegramId === 'string' && adminTelegramId.trim())
+        ? adminTelegramId.trim()
+        : (current.adminTelegramId || '169262990')
     };
 
     await runSql(`
@@ -658,16 +739,23 @@ router.post('/bot-settings', async (req: Request, res: Response) => {
       JSON.stringify(updated)
     ]);
 
+    // Authoritatively re-read persisted row from PostgreSQL & sync RAM cache
+    const persisted = await getTelegramBotConfigAsync();
+    const persistedToken = persisted.botToken || '';
+
     res.json({
       success: true,
-      message: 'Настройки прокси и Telegram бота успешно сохранены!',
+      message: 'Настройки прокси и Telegram бота успешно сохранены в BD ProTalk!',
+      telegramVerification: verifyRes,
       config: {
-        botUsername: updated.botUsername,
-        proxyType: updated.proxyType,
-        apiBaseUrl: updated.apiBaseUrl,
-        adminTelegramId: updated.adminTelegramId,
-        isTokenConfigured: Boolean(finalToken),
-        maskedToken: finalToken.length > 12 ? `${finalToken.substring(0, 6)}••••••••${finalToken.substring(finalToken.length - 4)}` : '••••••••••••'
+        botUsername: persisted.botUsername,
+        proxyType: persisted.proxyType,
+        apiBaseUrl: persisted.apiBaseUrl,
+        adminTelegramId: persisted.adminTelegramId,
+        isTokenConfigured: Boolean(persistedToken),
+        maskedToken: persistedToken.length > 12
+          ? `${persistedToken.substring(0, 6)}••••••••${persistedToken.substring(persistedToken.length - 4)}`
+          : '••••••••••••'
       }
     });
   } catch (err: any) {
@@ -695,10 +783,10 @@ router.get('/protalk/status', async (req: Request, res: Response) => {
     };
 
     const [triggersRes, cronRes, functionsRes, backupRes] = await Promise.all([
-      fetch("https://db.pro-talk.ru/api/databases/sav/triggers", { headers }).catch(() => null),
-      fetch("https://db.pro-talk.ru/api/databases/sav/cron", { headers }).catch(() => null),
-      fetch("https://db.pro-talk.ru/api/databases/sav/functions", { headers }).catch(() => null),
-      fetch("https://db.pro-talk.ru/api/databases/savai/auto-backup", { headers }).catch(() => null)
+      resilientProTalkControlFetch("https://db.pro-talk.ru/api/databases/sav/triggers", { headers }, 10000, 1).catch(() => null),
+      resilientProTalkControlFetch("https://db.pro-talk.ru/api/databases/sav/cron", { headers }, 10000, 1).catch(() => null),
+      resilientProTalkControlFetch("https://db.pro-talk.ru/api/databases/sav/functions", { headers }, 10000, 1).catch(() => null),
+      resilientProTalkControlFetch("https://db.pro-talk.ru/api/databases/sav/auto-backup", { headers }, 10000, 1).catch(() => null)
     ]);
 
     const triggers = triggersRes && triggersRes.ok ? await triggersRes.json().catch(() => []) : [];
@@ -715,6 +803,33 @@ router.get('/protalk/status', async (req: Request, res: Response) => {
       functions,
       autoBackup
     });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// 14. Application Version Update (protected)
+
+router.post('/app-version', async (req: Request, res: Response) => {
+  try {
+    const { version } = req.body;
+    const cleanVersion = String(version || 'v.2.38').trim();
+    
+    // Check if exists
+    const existing = await getOne<{ id: string }>("SELECT id FROM site_text WHERE key = 'app_version'");
+    if (existing) {
+      await runSql(
+        "UPDATE site_text SET ru = ?, olbanian = ?, updated_at = CURRENT_TIMESTAMP WHERE key = 'app_version'",
+        [cleanVersion, cleanVersion]
+      );
+    } else {
+      await runSql(
+        "INSERT INTO site_text (id, key, ru, olbanian, created_at, updated_at) VALUES ('app_version', 'app_version', ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)",
+        [cleanVersion, cleanVersion]
+      );
+    }
+    
+    res.json({ success: true, version: cleanVersion });
   } catch (err: any) {
     res.status(500).json({ success: false, error: err.message });
   }

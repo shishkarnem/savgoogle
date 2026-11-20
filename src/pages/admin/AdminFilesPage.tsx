@@ -458,7 +458,7 @@ export const AdminFilesPage: React.FC = () => {
                         </div>
                       ) : isImage ? (
                         <img
-                          src={shortUrl}
+                          src={file.original_url || shortUrl}
                           alt={file.name}
                           referrerPolicy="no-referrer"
                           className="w-full h-full object-contain p-3 group-hover:scale-105 transition-transform duration-300 drop-shadow-md"
@@ -529,9 +529,9 @@ export const AdminFilesPage: React.FC = () => {
                       <div className="flex items-center justify-between gap-1.5 pt-2 border-t border-amber-400/20">
                         <button
                           type="button"
-                          onClick={() => copyToClipboard(fullShortUrl, 'Полная ссылка')}
+                          onClick={() => copyToClipboard(file.original_url || fullShortUrl, 'Прямая ссылка')}
                           className="flex-1 py-1.5 px-2 rounded-xl liquid-bubble-secondary text-white/90 hover:text-amber-200 text-sm flex items-center justify-center gap-1 transition-all"
-                          title="Скопировать полный URL"
+                          title="Скопировать прямую ссылку"
                         >
                           <LinkIcon className="w-3.5 h-3.5 text-amber-300" />
                           <span>URL</span>

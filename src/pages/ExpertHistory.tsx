@@ -24,6 +24,12 @@ import { useToast } from '@/hooks/use-toast';
 import { BusinessAuditModal, AuditSubmissionData } from '@/components/BusinessAuditModal';
 import { Header } from '@/components/Header';
 import { AIExpertMatcher } from '@/components/AIExpertMatcher';
+import {
+  formatExpertPseudonym,
+  buildExpertNotificationBody,
+  buildExpertAuditInitialData,
+  ensureExpertSelectionPdf
+} from '@/utils/expertUtils';
 
 interface SwipeHistoryItem {
   expert: Expert;
@@ -97,60 +103,56 @@ const ExpertHistory: React.FC = () => {
     setTimeout(() => setExplosionIcons([]), 600);
   };
 
-  const sendExpertNotification = async (expert: Expert) => {
-    const storedBizInfo = sessionStorage.getItem('sav-business-info');
-    const bizInfoParsed = storedBizInfo ? JSON.parse(storedBizInfo) : null;
-    const fromAISeller = !!sessionStorage.getItem('sav-selected-plan');
+  const marketplaceProduct = (() => {
+    try {
+      const stored = sessionStorage.getItem('sav_marketplace_selected_product') || localStorage.getItem('sav_marketplace_selected_product');
+      return stored ? JSON.parse(stored) : null;
+    } catch {
+      return null;
+    }
+  })();
 
-    const aiSellerData = {
-      businessType: bizInfoParsed ? `${bizInfoParsed.segment} / ${bizInfoParsed.category} / ${bizInfoParsed.sphere}` : undefined,
-      classificationResult: bizInfoParsed?.description || undefined,
-      selectedPlan: sessionStorage.getItem('sav-selected-plan') || undefined,
-      presentationText: sessionStorage.getItem('sav-presentation-text') || undefined,
+  const fromAISeller = Boolean(sessionStorage.getItem('sav-selected-plan'));
+
+  const ensurePdfForExpertHistory = (modalCtx?: {
+    companyName?: string;
+    fullName?: string;
+    contactValue?: string;
+    contactMethod?: string;
+    additionalNote?: string;
+  }) =>
+    ensureExpertSelectionPdf({
+      telegramId: telegramProfile?.telegram_id,
+      marketplaceProduct,
+      fromAISeller,
+      modalCtx,
+    });
+
+  const sendExpertNotification = async (expert: Expert, customAuditInfo?: AuditSubmissionData) => {
+    const ensuredPdf = await ensurePdfForExpertHistory();
+    const baseBody = buildExpertNotificationBody({
+      expert,
+      telegramProfile,
+      fromAISeller,
+      marketplaceProduct,
+      customAuditInfo,
+    });
+    const body = {
+      ...baseBody,
+      pdfUrl: baseBody.pdfUrl || ensuredPdf?.pdfUrl,
+      pdfId: baseBody.pdfId || ensuredPdf?.pdfId,
+      directCloudUrl: baseBody.directCloudUrl || ensuredPdf?.directCloudUrl,
+      pdfFilename: baseBody.pdfFilename || ensuredPdf?.pdfFilename,
+      source: 'expert_history_selection',
     };
 
-    const calculatorDataStr = sessionStorage.getItem('sav-calculator-data');
-    const calculatorData = calculatorDataStr ? JSON.parse(calculatorDataStr) : {};
-
-    let actionsHistory: any[] = [];
     try {
-      const storedHist = localStorage.getItem('sav_actions_history_ai_seller') || localStorage.getItem('sav_actions_history_calculator');
-      if (storedHist) actionsHistory = JSON.parse(storedHist);
-    } catch {}
-    
-    const userUid = localStorage.getItem('sav_user_uid') || undefined;
-
-    try {
-      const response = await protalkDb.functions.invoke('sav-notify-expert-selection', {
-        body: {
-          expert: {
-            id: expert.id,
-            greeting: expert.greeting,
-            pseudonym: expert.pseudonym,
-            spheres: expert.spheres,
-            telegram: expert.telegram,
-          },
-          clientInfo: {
-            telegramId: telegramProfile?.telegram_id ? String(telegramProfile.telegram_id) : (userUid ? String(userUid) : null),
-            telegramUsername: telegramProfile?.username || null,
-            fullName: [telegramProfile?.first_name, telegramProfile?.last_name].filter(Boolean).join(' ') || null,
-            firstName: telegramProfile?.first_name || null,
-            lastName: telegramProfile?.last_name || null,
-          },
-          auditSubmission: auditData || undefined,
-          aiSellerInfo: fromAISeller ? aiSellerData : undefined,
-          calculatorInfo: calculatorData.company ? calculatorData : undefined,
-          businessInfo: bizInfoParsed || undefined,
-          actionsHistory,
-          userUid,
-          source: 'expert_history_selection',
-        },
-      });
+      const response = await protalkDb.functions.invoke('sav-notify-expert-selection', { body });
 
       if (response.error) {
         console.error('Error sending notification:', response.error);
       } else {
-        const expertName = `${expert.greeting || ''}${expert.pseudonym || ''}`;
+        const expertName = formatExpertPseudonym(expert);
         toast({
           title: 'Заявка отправлена!',
           description: `Эксперт ${expertName} получил вашу заявку с контактными данными`,
@@ -184,8 +186,26 @@ const ExpertHistory: React.FC = () => {
 
   const handleBusinessAuditSubmit = async (auditData: AuditSubmissionData) => {
     setShowBusinessAuditModal(false);
+    try {
+      localStorage.setItem('sav_audit_submission', JSON.stringify(auditData));
+      sessionStorage.setItem('sav_audit_submission', JSON.stringify(auditData));
+    } catch {}
+
     if (pendingExpertForAudit) {
-      await sendExpertNotification(pendingExpertForAudit, auditData);
+      const expertName = formatExpertPseudonym(pendingExpertForAudit);
+      try {
+        sessionStorage.setItem('sav-selected-expert', JSON.stringify({
+          id: pendingExpertForAudit.id,
+          name: expertName,
+          greeting: pendingExpertForAudit.greeting,
+          pseudonym: pendingExpertForAudit.pseudonym,
+          spheres: pendingExpertForAudit.spheres,
+        }));
+      } catch {}
+      toast({
+        title: 'Эксперт выбран',
+        description: `${expertName} назначен куратором и получил вашу заявку.`,
+      });
       setPendingExpertForAudit(null);
     }
   };
@@ -207,10 +227,24 @@ const ExpertHistory: React.FC = () => {
 
     void persistSelection(expertId, newDirection);
 
-    // Open standard application form when status changes to "selected" (right)
     if (newDirection === 'right' && item) {
-      setPendingExpertForAudit(item.expert);
-      setShowBusinessAuditModal(true);
+      let profileComplete = false;
+      try {
+        const storedAudit = localStorage.getItem('sav_audit_submission') || sessionStorage.getItem('sav_audit_submission');
+        if (storedAudit) {
+          const parsed = JSON.parse(storedAudit);
+          if (parsed?.companyName && (parsed.contact || parsed.phone || parsed.telegram || parsed.contactValue)) {
+            profileComplete = true;
+          }
+        }
+      } catch {}
+
+      if (profileComplete) {
+        void sendExpertNotification(item.expert);
+      } else {
+        setPendingExpertForAudit(item.expert);
+        setShowBusinessAuditModal(true);
+      }
     }
   };
 
@@ -256,16 +290,12 @@ const ExpertHistory: React.FC = () => {
           setShowBusinessAuditModal(false);
           setPendingExpertForAudit(null);
         }}
-        initialData={
-          pendingExpertForAudit
-            ? {
-                expertId: pendingExpertForAudit.id,
-                expertName: `${pendingExpertForAudit.greeting || ''}${pendingExpertForAudit.pseudonym || ''}`,
-                expertTelegram: pendingExpertForAudit.telegram || '',
-                source: 'expert_history_selection',
-              }
-            : undefined
-        }
+        ensurePdf={ensurePdfForExpertHistory}
+        initialData={buildExpertAuditInitialData({
+          expert: pendingExpertForAudit,
+          fromAISeller,
+          marketplaceProduct,
+        })}
         onAuditSubmitted={handleBusinessAuditSubmit}
       />
 

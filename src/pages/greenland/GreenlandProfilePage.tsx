@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { Profile } from '@/components/greenland/Profile';
+import { Profile } from '@/components/greenland/profile/Profile';
 import { CityNode, Language } from '@/types';
 import { TelegramProfile } from '@/hooks/useTelegramUser';
 

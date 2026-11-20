@@ -219,7 +219,7 @@ export const AITariffAdvisor: React.FC<AITariffAdvisorProps> = ({
                 ))}
               </div>
 
-              <p className="text-xs text-foreground/50 mb-2">
+              <p className="text-sm text-foreground/50 mb-2">
                 Вопрос {currentQuestionIdx + 1} из {QUESTIONS.length}
               </p>
 

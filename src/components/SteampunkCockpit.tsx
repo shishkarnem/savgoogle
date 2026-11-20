@@ -18,6 +18,12 @@ import { AudioField } from './AudioField';
 import { MiniAudioField } from './MiniAudioField';
 import { AlgorithmItem } from '@/data/algorithmsData';
 import { getOrGenerateUID } from '@/lib/uidHelper';
+import MobileScreenSwitcher, { MobileScreenItem } from './mobile/MobileScreenSwitcher';
+
+const MOBILE_COCKPIT_SCREENS: MobileScreenItem[] = [
+  { id: 'seller', label: 'ИИ-Продавцы' },
+  { id: 'app', label: 'ИИ-Приложения' }
+];
 
 interface SteampunkCockpitProps {
   onClassify?: (description: string) => void;
@@ -28,6 +34,7 @@ export const SteampunkCockpit: React.FC<SteampunkCockpitProps> = ({
   onClassify,
 }) => {
   const navigate = useNavigate();
+  const [activeMobileScreen, setActiveMobileScreen] = useState<number>(0);
   const [companyName, setCompanyName] = useState(() => sessionStorage.getItem('sav-company-name') || '');
   const [companyTouched, setCompanyTouched] = useState(false);
   const initialSharedText = () => sessionStorage.getItem('sav-business-description') || sessionStorage.getItem('sav-calculator-tz') || '';
@@ -44,6 +51,7 @@ export const SteampunkCockpit: React.FC<SteampunkCockpitProps> = ({
   const handleCompanyChange = (val: string) => {
     setCompanyName(val);
     sessionStorage.setItem('sav-company-name', val.trim());
+    localStorage.setItem('sav_company_name', val.trim());
     if (!companyTouched && val.trim().length > 0) {
       setCompanyTouched(true);
     }
@@ -55,6 +63,8 @@ export const SteampunkCockpit: React.FC<SteampunkCockpitProps> = ({
     sessionStorage.setItem('sav-business-description', newVal);
     sessionStorage.setItem('sav-calculator-tz', newVal);
     sessionStorage.setItem('sav-calculator-dictation', newVal);
+    localStorage.setItem('sav_calculator_tz', newVal);
+    localStorage.setItem('sav_calculator_tz_updated_at', String(Date.now()));
   };
 
   const handleLaunch = () => {
@@ -74,6 +84,9 @@ export const SteampunkCockpit: React.FC<SteampunkCockpitProps> = ({
     sessionStorage.setItem('sav-calculator-tz', description);
     sessionStorage.setItem('sav-calculator-dictation', description);
     sessionStorage.setItem('sav-company-name', cleanCompany);
+    localStorage.setItem('sav_calculator_tz', description);
+    localStorage.setItem('sav_calculator_tz_updated_at', String(Date.now()));
+    localStorage.setItem('sav_company_name', cleanCompany);
     sessionStorage.removeItem('sav-business-info'); // Fresh generation
 
     // Ensure 11-digit numeric UID is ready
@@ -102,6 +115,18 @@ export const SteampunkCockpit: React.FC<SteampunkCockpitProps> = ({
 
   return (
     <div className="w-full relative select-none pb-10 perspective-cockpit">
+      {/* Mobile Screen Switcher: provides single-screen switching without long scrolling over 3D background */}
+      <div className="w-full lg:hidden mb-4 z-20 relative">
+        <MobileScreenSwitcher
+          screens={MOBILE_COCKPIT_SCREENS}
+          activeIndex={activeMobileScreen}
+          onSelect={setActiveMobileScreen}
+          hideArrows
+          hideIcons
+          transparentOuter
+        />
+      </div>
+
       {/* Main HUD Deck: Exact desktop distribution 5% left margin / 40% seller column / 5% gap / 35% calculator column / 15% right margin */}
       <div className="w-full flex flex-col lg:flex-row items-start relative z-10 lg:pl-[5%] lg:pr-[15%] gap-6 lg:gap-[5%]">
         {/* ========================================================= */}
@@ -111,7 +136,7 @@ export const SteampunkCockpit: React.FC<SteampunkCockpitProps> = ({
           initial={{ opacity: 0, y: 15 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5, ease: "easeOut" }}
-          className="w-full lg:w-[40%] shrink-0"
+          className={`w-full lg:w-[40%] shrink-0 ${activeMobileScreen === 0 ? 'block' : 'hidden lg:block'}`}
         >
           <ProjectedGlassCard intensity={1.2} depth={12}>
             {/* Outer container is fully transparent with no border */}
@@ -226,7 +251,7 @@ export const SteampunkCockpit: React.FC<SteampunkCockpitProps> = ({
           initial={{ opacity: 0, y: 15 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5, delay: 0.1, ease: "easeOut" }}
-          className="w-full lg:w-[35%] shrink-0"
+          className={`w-full lg:w-[35%] shrink-0 ${activeMobileScreen === 1 ? 'block' : 'hidden lg:block'}`}
         >
           <ProjectedGlassCard intensity={1.2} depth={12}>
             {/* Outer container is fully transparent with no border, matching Block 1 */}

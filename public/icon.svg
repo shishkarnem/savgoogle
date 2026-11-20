@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <radialGradient id="obsidianGlow" cx="50%" cy="45%" r="65%">
+      <stop offset="0%" stop-color="#2c1d0d" />
+      <stop offset="70%" stop-color="#140d08" />
+      <stop offset="100%" stop-color="#0c0806" />
+    </radialGradient>
+    <linearGradient id="goldFrame" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fef08a" />
+      <stop offset="50%" stop-color="#f59e0b" />
+      <stop offset="100%" stop-color="#b45309" />
+    </linearGradient>
+    <linearGradient id="goldCore" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fffbeb" />
+      <stop offset="45%" stop-color="#fbbf24" />
+      <stop offset="100%" stop-color="#d97706" />
+    </linearGradient>
+  </defs>
+  <rect x="16" y="16" width="480" height="480" rx="112" fill="url(#obsidianGlow)" stroke="url(#goldFrame)" stroke-width="14" />
+  <circle cx="256" cy="256" r="154" stroke="url(#goldFrame)" stroke-width="6" stroke-opacity="0.45" stroke-dasharray="18 12" />
+  <circle cx="256" cy="256" r="106" stroke="url(#goldFrame)" stroke-width="4" stroke-opacity="0.7" />
+  <path d="M256 96L294 218L416 256L294 294L256 416L218 294L96 256L218 218L256 96Z" fill="url(#goldCore)" />
+  <circle cx="256" cy="256" r="36" fill="#0c0806" stroke="#fef08a" stroke-width="6" />
+</svg>

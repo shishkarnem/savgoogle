@@ -1,9 +1,10 @@
 import React from 'react';
 import { useLocation } from 'react-router-dom';
+import { DIRECT_ASSETS, getDirectFileUrl } from '../utils/fileStorage';
 
-export const OFFICIAL_LOGO_URL = '/file/16/logo.png';
-export const PROTALK_LOGO_URL = '/file/16/logo.png';
-export const PARTNER_LOGO_URL = '/file/36/gerb.png';
+export const OFFICIAL_LOGO_URL = DIRECT_ASSETS.LOGO;
+export const PROTALK_LOGO_URL = DIRECT_ASSETS.LOGO;
+export const PARTNER_LOGO_URL = DIRECT_ASSETS.GREENLAND_GERB;
 
 interface BrandLogoProps {
   className?: string;
@@ -38,7 +39,7 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
     }
   }
 
-  const effectiveLogoSrc = logoSrc || (isPartnerRoute ? PARTNER_LOGO_URL : OFFICIAL_LOGO_URL);
+  const effectiveLogoSrc = logoSrc ? getDirectFileUrl(logoSrc, logoSrc) : (isPartnerRoute ? PARTNER_LOGO_URL : OFFICIAL_LOGO_URL);
   const effectiveTitle = title || (isPartnerRoute ? 'ИИ-Гренландия' : 'SAV AI');
   const effectiveSubtext = subtext !== undefined ? subtext : (isPartnerRoute ? 'Цифровое государство партнёров' : undefined);
 
@@ -51,7 +52,7 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
 
   const currentSizeClass = sizeClasses[size] || sizeClasses.md;
 
-  const isPartner = isPartnerRoute || (effectiveLogoSrc && effectiveLogoSrc.includes('gerb'));
+  const isPartner = isPartnerRoute || (effectiveLogoSrc && (effectiveLogoSrc.includes('gerb') || effectiveLogoSrc === PARTNER_LOGO_URL));
 
   return (
     <div
@@ -68,10 +69,10 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
             onError={(e) => {
               const target = e.currentTarget as HTMLImageElement;
               if (isPartner) {
-                if (!target.src.includes('/file/31/gerb.png')) {
-                  target.src = '/file/31/gerb.png';
+                if (target.src !== DIRECT_ASSETS.GREENLAND_GERB_FALLBACK) {
+                  target.src = DIRECT_ASSETS.GREENLAND_GERB_FALLBACK;
                 }
-              } else {
+              } else if (target.src !== OFFICIAL_LOGO_URL) {
                 target.src = OFFICIAL_LOGO_URL;
               }
             }}
@@ -86,7 +87,7 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
             {effectiveTitle}
           </span>
           {effectiveSubtext && (
-            <span className="text-amber-100/85 text-sm sm:text-base font-medium mt-1">
+            <span className="hidden md:block text-amber-100/85 text-sm sm:text-base font-medium mt-1">
               {effectiveSubtext}
             </span>
           )}

@@ -1,5 +1,6 @@
 import React from 'react';
 import { IMAGES } from '@/greenlandConstants';
+import { DIRECT_ASSETS } from '@/utils/fileStorage';
 import { RealisticSmokeBackdrop } from '@/components/RealisticSmokeBackdrop';
 
 export const LoadingScreen: React.FC = () => {
@@ -12,13 +13,13 @@ export const LoadingScreen: React.FC = () => {
 
         <div className="relative z-10 w-24 h-24 mb-5 animate-float flex items-center justify-center">
           <img
-            src={IMAGES.LOGO || IMAGES.GERB || '/file/36/gerb.png'}
+            src={IMAGES.LOGO || IMAGES.GERB || DIRECT_ASSETS.GREENLAND_GERB}
             alt="Герб ИИ-Гренландии"
             className="w-full h-full object-contain partner-gerb-filter drop-shadow-[0_0_20px_rgba(245,158,11,0.5)]"
             onError={(e) => {
               const target = e.currentTarget as HTMLImageElement;
-              if (!target.src.includes('/file/31/gerb.png')) {
-                target.src = '/file/31/gerb.png';
+              if (target.src !== DIRECT_ASSETS.GREENLAND_GERB_FALLBACK) {
+                target.src = DIRECT_ASSETS.GREENLAND_GERB_FALLBACK;
               }
             }}
           />

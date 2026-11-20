@@ -4,6 +4,7 @@ import {
   FileText, Shield, ExternalLink, Sparkles, CreditCard, Link as LinkIcon
 } from 'lucide-react';
 import RealisticSmokeBackdrop from '@/components/RealisticSmokeBackdrop';
+import { LiquidConfirmDialog } from '@/components/common/LiquidConfirmDialog';
 
 interface AdminEditModalProps {
   isOpen: boolean;
@@ -49,6 +50,7 @@ export const AdminEditModal: React.FC<AdminEditModalProps> = ({
   const [formData, setFormData] = useState<any>({});
   const [saving, setSaving] = useState(false);
   const [savedToast, setSavedToast] = useState(false);
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
 
   useEffect(() => {
     if (row) {
@@ -426,12 +428,7 @@ export const AdminEditModal: React.FC<AdminEditModalProps> = ({
             {onDelete && (
               <button
                 type="button"
-                onClick={() => {
-                  if (confirm('Удалить эту запись?')) {
-                    onDelete(row.id);
-                    onClose();
-                  }
-                }}
+                onClick={() => setConfirmDeleteOpen(true)}
                 className="px-4 py-2.5 rounded-xl liquid-bubble-secondary border border-white/15 hover:border-amber-400/40 text-zinc-300 hover:text-white text-sm font-semibold flex items-center gap-2 cursor-pointer transition-colors"
               >
                 <Trash2 size={16} />
@@ -460,6 +457,21 @@ export const AdminEditModal: React.FC<AdminEditModalProps> = ({
           </div>
         </div>
       </div>
+
+      <LiquidConfirmDialog
+        open={confirmDeleteOpen}
+        title="Удаление записи"
+        message="Удалить эту запись из таблицы?"
+        confirmLabel="Удалить"
+        onConfirm={() => {
+          if (onDelete) {
+            onDelete(row.id);
+          }
+          setConfirmDeleteOpen(false);
+          onClose();
+        }}
+        onCancel={() => setConfirmDeleteOpen(false)}
+      />
     </div>
   );
 };

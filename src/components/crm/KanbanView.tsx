@@ -20,11 +20,11 @@ const KANBAN_COLUMNS = [
   { status: 'Тариф', color: 'bg-purple-700' },
   { status: 'Подбор Эксперта', color: 'bg-cyan-500' },
   { status: 'Эксперт', color: 'bg-cyan-600' },
-  { status: 'В работе', color: 'bg-blue-500' },
-  { status: 'Обслуживание', color: 'bg-blue-600' },
-  { status: 'Выполнено', color: 'bg-green-500' },
-  { status: 'Отказ', color: 'bg-red-500' },
-  { status: 'Заблокировано', color: 'bg-red-700' },
+  { status: 'В работе', color: 'bg-amber-400' },
+  { status: 'Обслуживание', color: 'bg-amber-500' },
+  { status: 'Выполнено', color: 'bg-amber-500' },
+  { status: 'Отказ', color: 'bg-white/10' },
+  { status: 'Заблокировано', color: 'bg-white/10' },
 ];
 
 const KanbanColumn: React.FC<{ status: string; color: string; clients: Client[]; onClientClick: (c: Client) => void }> = ({ status, color, clients, onClientClick }) => (
@@ -32,7 +32,7 @@ const KanbanColumn: React.FC<{ status: string; color: string; clients: Client[];
     <div className="p-3 border-b border-border flex items-center gap-2">
       <div className={`w-3 h-3 rounded-full ${color}`} />
       <h3 className="font-medium text-sm">{status}</h3>
-      <Badge variant="secondary" className="ml-auto text-xs">{clients.length}</Badge>
+      <Badge variant="secondary" className="ml-auto text-sm">{clients.length}</Badge>
     </div>
     <ScrollArea className="flex-1 p-2">
       <div className="space-y-2">
@@ -41,16 +41,16 @@ const KanbanColumn: React.FC<{ status: string; color: string; clients: Client[];
             <div className="space-y-2">
               <div className="flex items-start justify-between gap-2">
                 <div className="font-medium text-sm truncate flex-1">{client.full_name || client.telegram_client || client.telegram_id || 'Без имени'}</div>
-                {client.project_code && <Badge variant="outline" className="font-mono text-[10px] shrink-0">{client.project_code}</Badge>}
+                {client.project_code && <Badge variant="outline" className="font-mono text-sm shrink-0">{client.project_code}</Badge>}
               </div>
-              {client.telegram_client && <div className="flex items-center gap-1.5 text-xs text-muted-foreground"><User className="h-3 w-3" /><span className="truncate">{client.telegram_client}</span></div>}
-              {client.project && <div className="flex items-center gap-1.5 text-xs text-muted-foreground"><Briefcase className="h-3 w-3" /><span className="truncate">{client.project}</span></div>}
-              {client.city && <div className="flex items-center gap-1.5 text-xs text-muted-foreground"><MapPin className="h-3 w-3" /><span>{client.city}</span></div>}
-              {client.tariff && <Badge variant="secondary" className="text-[10px]">{client.tariff}</Badge>}
+              {client.telegram_client && <div className="flex items-center gap-1.5 text-sm text-muted-foreground"><User className="h-3 w-3" /><span className="truncate">{client.telegram_client}</span></div>}
+              {client.project && <div className="flex items-center gap-1.5 text-sm text-muted-foreground"><Briefcase className="h-3 w-3" /><span className="truncate">{client.project}</span></div>}
+              {client.city && <div className="flex items-center gap-1.5 text-sm text-muted-foreground"><MapPin className="h-3 w-3" /><span>{client.city}</span></div>}
+              {client.tariff && <Badge variant="secondary" className="text-sm">{client.tariff}</Badge>}
             </div>
           </Card>
         ))}
-        {clients.length === 0 && <div className="text-center text-xs text-muted-foreground py-4">Нет клиентов</div>}
+        {clients.length === 0 && <div className="text-center text-sm text-muted-foreground py-4">Нет клиентов</div>}
       </div>
     </ScrollArea>
   </div>

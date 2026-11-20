@@ -22,9 +22,14 @@ import {
   LogOut,
   ChevronDown,
   ChevronUp,
-  ExternalLink
+  ExternalLink,
+  Edit3,
+  BookOpen,
+  Check,
+  X
 } from 'lucide-react';
 import { toast } from 'sonner';
+import PageSeo from '@/components/common/PageSeo';
 
 interface SystemAdminLayoutProps {
   title: string;
@@ -42,13 +47,36 @@ export const SystemAdminLayout: React.FC<SystemAdminLayoutProps> = ({
   const navigate = useNavigate();
   const location = useLocation();
 
-  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(() => {
-    return sessionStorage.getItem('sav_system_admin_auth') === 'true';
-  });
+  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
+  const [isCheckingSession, setIsCheckingSession] = useState<boolean>(true);
   const [accessCode, setAccessCode] = useState('');
   const [isVerifying, setIsVerifying] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    fetch('/api/admin/session', { cache: 'no-store' })
+      .then(res => res.json())
+      .then(data => {
+        if (!active) return;
+        const ok = Boolean(data?.authenticated);
+        setIsAuthenticated(ok);
+        if (ok) {
+          sessionStorage.setItem('sav_system_admin_auth', 'true');
+        } else {
+          sessionStorage.removeItem('sav_system_admin_auth');
+        }
+      })
+      .catch(() => {
+        if (!active) return;
+        setIsAuthenticated(false);
+      })
+      .finally(() => {
+        if (active) setIsCheckingSession(false);
+      });
+    return () => { active = false; };
+  }, []);
 
   const handleVerifyAccess = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
@@ -70,6 +98,9 @@ export const SystemAdminLayout: React.FC<SystemAdminLayoutProps> = ({
 
       if (data.success) {
         sessionStorage.setItem('sav_system_admin_auth', 'true');
+        if (data.token) {
+          sessionStorage.setItem('sav_admin_token', data.token);
+        }
         setIsAuthenticated(true);
         toast.success('Доступ администратора подтвержден');
       } else {
@@ -83,11 +114,57 @@ export const SystemAdminLayout: React.FC<SystemAdminLayoutProps> = ({
     }
   };
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
     sessionStorage.removeItem('sav_system_admin_auth');
+    sessionStorage.removeItem('sav_admin_token');
     setIsAuthenticated(false);
     setAccessCode('');
+    await fetch('/api/admin/logout', { method: 'POST' }).catch(() => {});
     toast.info('Сессия администратора завершена');
+  };
+
+  const [appVersion, setAppVersion] = useState<string>('v.2.38');
+  const [isEditingVersion, setIsEditingVersion] = useState(false);
+  const [tempVersion, setTempVersion] = useState('v.2.38');
+  const [isSavingVersion, setIsSavingVersion] = useState(false);
+
+  useEffect(() => {
+    if (isAuthenticated) {
+      fetch('/api/admin/app-version')
+        .then(res => res.json())
+        .then(data => {
+          if (data && data.version) {
+            setAppVersion(data.version);
+            setTempVersion(data.version);
+          }
+        })
+        .catch(() => {});
+    }
+  }, [isAuthenticated]);
+
+  const handleSaveVersion = async () => {
+    const clean = tempVersion.trim();
+    if (!clean) return;
+    setIsSavingVersion(true);
+    try {
+      const res = await fetch('/api/admin/app-version', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ version: clean })
+      });
+      const data = await res.json();
+      if (data.success) {
+        setAppVersion(data.version);
+        setIsEditingVersion(false);
+        toast.success(`Версия приложения обновлена: ${data.version}`);
+      } else {
+        toast.error('Ошибка сохранения версии');
+      }
+    } catch (_) {
+      toast.error('Ошибка сети при сохранении версии');
+    } finally {
+      setIsSavingVersion(false);
+    }
   };
 
   // Consolidated system admin navigation without duplicates
@@ -105,6 +182,13 @@ export const SystemAdminLayout: React.FC<SystemAdminLayoutProps> = ({
       label: 'Каталог маркетплейса',
       icon: ShoppingBag,
       badge: 'Товары',
+      isExternal: false
+    },
+    {
+      to: '/system-admin/blog',
+      label: 'Конструктор блога',
+      icon: BookOpen,
+      badge: 'Статьи',
       isExternal: false
     },
     {
@@ -181,10 +265,26 @@ export const SystemAdminLayout: React.FC<SystemAdminLayoutProps> = ({
 
   const CurrentIcon = currentItem.icon;
 
+  if (isCheckingSession) {
+    return (
+      <div className="min-h-screen bg-transparent text-white p-6 flex items-center justify-center">
+        <div className="p-6 rounded-2xl backdrop-blur-2xl border border-white/20 bg-black/40 text-sm text-amber-200 flex items-center gap-3">
+          <RefreshCw className="w-5 h-5 animate-spin text-amber-300" />
+          <span>Проверка сессии администратора...</span>
+        </div>
+      </div>
+    );
+  }
+
   // Access Gate if not authenticated
   if (!isAuthenticated) {
     return (
       <div id="system-admin-auth-lock" className="min-h-screen bg-transparent text-white p-4 sm:p-6 lg:p-8 flex flex-col items-center justify-center">
+        <PageSeo
+          title="Панель управления — SAV AI"
+          description="Системное администрирование SAV AI"
+          noindex
+        />
         <div className="w-full max-w-md">
           <div className="p-6 sm:p-8 rounded-2xl backdrop-blur-2xl border border-white/20 shadow-2xl flex flex-col items-center text-center">
             <div className="w-16 h-16 rounded-2xl border border-amber-300/40 backdrop-blur-xl flex items-center justify-center mb-5 text-amber-300">
@@ -250,9 +350,14 @@ export const SystemAdminLayout: React.FC<SystemAdminLayoutProps> = ({
   }
 
   return (
-    <div id="system-admin-wrapper" className="min-h-screen bg-transparent text-white p-4 sm:p-6 lg:p-8 flex flex-col items-center">
-      <div className="w-full max-w-7xl">
-        <Header />
+    <div id="system-admin-wrapper" className="min-h-screen bg-transparent text-white py-4 sm:py-6 px-[5%] flex flex-col">
+      <PageSeo
+        title={`${title} — Администрирование SAV AI`}
+        description="Системное администрирование SAV AI"
+        noindex
+      />
+      <div className="w-full">
+        <Header fullWidth />
 
         {/* Top Control Bar */}
         <div id="admin-top-bar" className="mb-6 p-5 sm:p-6 rounded-2xl backdrop-blur-2xl border border-white/20 shadow-2xl flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
@@ -286,6 +391,56 @@ export const SystemAdminLayout: React.FC<SystemAdminLayoutProps> = ({
           </div>
 
           <div className="flex items-center gap-3 flex-wrap">
+            {/* Editable App Version Liquid Glass Badge */}
+            {isEditingVersion ? (
+              <div className="flex items-center gap-1.5 p-1.5 px-3 rounded-xl border border-amber-400 bg-black/60 backdrop-blur-xl text-amber-200 text-sm font-mono shadow-md">
+                <input
+                  type="text"
+                  value={tempVersion}
+                  onChange={(e) => setTempVersion(e.target.value)}
+                  className="w-20 bg-transparent text-amber-300 text-sm font-mono focus:outline-none px-1"
+                  placeholder="v.2.38"
+                  autoFocus
+                  disabled={isSavingVersion}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') handleSaveVersion();
+                    if (e.key === 'Escape') setIsEditingVersion(false);
+                  }}
+                />
+                <button
+                  type="button"
+                  onClick={handleSaveVersion}
+                  disabled={isSavingVersion}
+                  className="p-1 hover:text-amber-100 text-amber-300 transition-colors"
+                  title="Сохранить версию"
+                >
+                  <Check className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIsEditingVersion(false)}
+                  disabled={isSavingVersion}
+                  className="p-1 text-white/60 hover:text-white transition-colors"
+                  title="Отмена"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            ) : (
+              <div className="flex items-center gap-2 p-2 px-3.5 rounded-xl border border-white/20 hover:border-amber-300/50 bg-black/40 backdrop-blur-xl text-amber-200 text-sm font-mono shadow-sm transition-all">
+                <span className="text-white/60 text-sm font-sans">Версия:</span>
+                <span className="font-bold text-amber-300">{appVersion}</span>
+                <button
+                  type="button"
+                  onClick={() => { setTempVersion(appVersion); setIsEditingVersion(true); }}
+                  className="p-1 text-amber-300/80 hover:text-amber-200 hover:scale-110 transition-all ml-1"
+                  title="Изменить версию приложения"
+                >
+                  <Edit3 className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            )}
+
             {actions}
             <button
               onClick={handleLogout}

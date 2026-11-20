@@ -90,32 +90,36 @@ export const CitySearchSelect: React.FC<CitySearchSelectProps> = ({
               </div>
             ) : (
               <div className="p-1">
-                {filteredCities.map((city) => (
-                  <button
-                    key={city.id}
-                    onClick={() => handleSelect(city)}
-                    className={cn(
-                      "w-full flex items-center justify-between px-3 py-2 text-sm rounded-md transition-colors",
-                      "hover:bg-accent hover:text-accent-foreground",
-                      value === city.name && "bg-primary/10 text-primary"
-                    )}
-                  >
-                    <div className="flex items-center gap-2">
-                      <MapPin className="h-3.5 w-3.5 text-muted-foreground" />
-                      <span>{city.name}</span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      {city.avg_salary && (
-                        <span className="text-xs text-muted-foreground">
-                          ~{formatSalary(city.avg_salary)}
-                        </span>
+                {filteredCities.map((city) => {
+                  const isCurrent = city.name.toLowerCase() === (value || '').toLowerCase();
+                  return (
+                    <button
+                      key={city.id}
+                      type="button"
+                      onClick={() => handleSelect(city)}
+                      className={cn(
+                        "w-full flex items-center justify-between px-3 py-2 text-sm rounded-md transition-colors",
+                        "hover:bg-accent hover:text-accent-foreground",
+                        isCurrent && "bg-primary/10 text-primary"
                       )}
-                      {value === city.name && (
-                        <Check className="h-4 w-4 text-primary" />
-                      )}
-                    </div>
-                  </button>
-                ))}
+                    >
+                      <div className="flex items-center gap-2">
+                        <MapPin className="h-3.5 w-3.5 text-muted-foreground" />
+                        <span>{city.name}</span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        {city.avg_salary && (
+                          <span className="text-sm text-muted-foreground">
+                            ~{formatSalary(city.avg_salary)}
+                          </span>
+                        )}
+                        {isCurrent && (
+                          <Check className="h-4 w-4 text-primary" />
+                        )}
+                      </div>
+                    </button>
+                  );
+                })}
               </div>
             )}
           </ScrollArea>
@@ -123,9 +127,12 @@ export const CitySearchSelect: React.FC<CitySearchSelectProps> = ({
       )}
 
       {value && !isOpen && (
-        <div className="mt-1 text-xs text-muted-foreground">
+        <div className="mt-1 text-sm text-muted-foreground">
           {(() => {
-            const selectedCity = cities.find(c => c.name === value);
+            const lowerVal = value.toLowerCase();
+            const selectedCity =
+              cities.find((c) => c.name.toLowerCase() === lowerVal && typeof c.avg_salary === 'number' && c.avg_salary > 0) ||
+              cities.find((c) => c.name.toLowerCase() === lowerVal);
             if (selectedCity?.avg_salary) {
               return `Средняя ЗП: ${selectedCity.avg_salary.toLocaleString('ru-RU')} ₽`;
             }

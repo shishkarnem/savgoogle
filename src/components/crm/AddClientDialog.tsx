@@ -158,7 +158,7 @@ export const AddClientDialog: React.FC<AddClientDialogProps> = ({
               variant="outline"
               size="sm"
               onClick={handleFillAdminData}
-              className="text-xs bg-amber-400/10 hover:bg-amber-400/20 text-amber-300 border-amber-400/30 gap-1.5 transition-all shadow-sm"
+              className="text-sm bg-amber-400/10 hover:bg-amber-400/20 text-amber-300 border-amber-400/30 gap-1.5 transition-all shadow-sm"
               title="Заполнить данные администратора 169262990"
             >
               <Sparkles className="h-3.5 w-3.5 text-amber-400" />
@@ -185,7 +185,7 @@ export const AddClientDialog: React.FC<AddClientDialogProps> = ({
 
             <div className="space-y-1.5">
               <Label className="text-sm text-zinc-300 flex items-center gap-1.5 font-medium">
-                <span className="font-mono text-xs px-1 rounded bg-amber-400/20 text-amber-300 border border-amber-400/30">TG</span>
+                <span className="font-mono text-sm px-1 rounded bg-amber-400/20 text-amber-300 border border-amber-400/30">TG</span>
                 <span>Telegram ID</span>
               </Label>
               <Input
@@ -198,7 +198,7 @@ export const AddClientDialog: React.FC<AddClientDialogProps> = ({
 
             <div className="space-y-1.5">
               <Label className="text-sm text-zinc-300 flex items-center gap-1.5 font-medium">
-                <span className="font-mono text-xs px-1 rounded bg-white/10 text-zinc-300 border border-white/15">@</span>
+                <span className="font-mono text-sm px-1 rounded bg-white/10 text-zinc-300 border border-white/15">@</span>
                 <span>Никнейм в Telegram</span>
               </Label>
               <Input

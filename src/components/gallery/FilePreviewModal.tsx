@@ -173,7 +173,7 @@ export const FilePreviewModal: React.FC<FilePreviewModalProps> = ({
             >
               <img 
                 key={`img-${currentFile.id}-${versionKey}`}
-                src={previewUrl} 
+                src={protalkUrl || previewUrl} 
                 alt={currentFile.name} 
                 referrerPolicy="no-referrer"
                 className="max-h-full max-w-full object-contain drop-shadow-2xl transition-all"
@@ -185,20 +185,20 @@ export const FilePreviewModal: React.FC<FilePreviewModalProps> = ({
               )}
             </div>
           ) : isVideo ? (
-            <video key={`vid-${currentFile.id}-${versionKey}`} src={previewUrl} controls className="max-h-full max-w-full rounded-xl" />
+            <video key={`vid-${currentFile.id}-${versionKey}`} src={protalkUrl || previewUrl} controls className="max-h-full max-w-full rounded-xl" />
           ) : isAudio ? (
             <div className="w-full px-8 flex flex-col items-center gap-4">
               <div className="w-16 h-16 rounded-2xl border border-amber-400/40 flex items-center justify-center text-amber-300 shadow-lg">
                 <FileText className="w-8 h-8" />
               </div>
-              <audio key={`aud-${currentFile.id}-${versionKey}`} src={previewUrl} controls className="w-full max-w-md" />
+              <audio key={`aud-${currentFile.id}-${versionKey}`} src={protalkUrl || previewUrl} controls className="w-full max-w-md" />
             </div>
           ) : isPdf ? (
             <div className="flex flex-col items-center gap-3 text-white/80 p-6 text-center">
               <FileText className="w-16 h-16 text-amber-300" />
               <p className="text-base font-semibold">Документ PDF</p>
               <a 
-                href={shortRelativeUrl} 
+                href={protalkUrl || shortRelativeUrl} 
                 target="_blank" 
                 rel="noreferrer"
                 className="px-4 py-2 rounded-xl liquid-bubble-secondary text-amber-300 hover:text-white text-sm transition-all"

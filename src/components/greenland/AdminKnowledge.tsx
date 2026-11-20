@@ -5,6 +5,7 @@ import {
 } from 'lucide-react';
 import { protalkDb } from '@/integrations/protalk/client';
 import RealisticSmokeBackdrop from '@/components/RealisticSmokeBackdrop';
+import { LiquidConfirmDialog } from '@/components/common/LiquidConfirmDialog';
 
 export interface KnowledgePromptEntry {
   id: string;
@@ -39,6 +40,7 @@ export const AdminKnowledge: React.FC = () => {
   const [savedSuccess, setSavedSuccess] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
   // Form state
   const [formCategory, setFormCategory] = useState('База знаний');
@@ -197,10 +199,15 @@ export const AdminKnowledge: React.FC = () => {
     }
   };
 
-  const handleDelete = async (id: string) => {
-    if (!confirm('Удалить эту запись из базы данных?')) return;
+  const handleDelete = (id: string) => {
+    setConfirmDeleteId(id);
+  };
+
+  const executeDelete = async () => {
+    if (!confirmDeleteId) return;
     try {
-      await protalkDb.from('protalk_prompts' as any).delete().eq('id', id);
+      await protalkDb.from('protalk_prompts' as any).delete().eq('id', confirmDeleteId);
+      setConfirmDeleteId(null);
       loadData();
     } catch (e) {
       console.error('Failed to delete prompt/knowledge entry:', e);
@@ -508,7 +515,7 @@ export const AdminKnowledge: React.FC = () => {
               <div>
                 <label className="block text-sm font-semibold text-zinc-300 mb-1.5 flex items-center justify-between">
                   <span>Системный промпт / Ответ базы знаний</span>
-                  <span className="text-xs text-zinc-400 font-normal">Поддерживает макросы в фигурных скобках</span>
+                  <span className="text-sm text-zinc-400 font-normal">Поддерживает макросы в фигурных скобках</span>
                 </label>
                 <textarea
                   rows={8}
@@ -590,6 +597,15 @@ export const AdminKnowledge: React.FC = () => {
           </div>
         </div>
       )}
+
+      <LiquidConfirmDialog
+        open={Boolean(confirmDeleteId)}
+        title="Удаление записи базы знаний"
+        message="Удалить эту запись из базы данных?"
+        confirmLabel="Удалить"
+        onConfirm={executeDelete}
+        onCancel={() => setConfirmDeleteId(null)}
+      />
     </div>
   );
 };

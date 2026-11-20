@@ -90,7 +90,7 @@ export const DropzoneUploader: React.FC<DropzoneUploaderProps> = ({ folderId, on
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center justify-center gap-2 pt-2 text-xs md:text-sm text-white/60">
+            <div className="flex flex-wrap items-center justify-center gap-2 pt-2 text-sm md:text-sm text-white/60">
               <span className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-white/10 backdrop-blur-xl bg-black/20">
                 <CheckCircle2 className="w-3.5 h-3.5 text-amber-300" />
                 Альфа-канал PNG

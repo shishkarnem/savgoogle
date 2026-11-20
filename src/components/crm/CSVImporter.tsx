@@ -114,7 +114,7 @@ export const CSVImporter: React.FC = () => {
               onChange={handleFileChange}
               className="w-full text-sm file:mr-4 file:py-2 file:px-4 file:rounded file:border-0 file:text-sm file:font-semibold file:bg-primary/10 file:text-primary hover:file:bg-primary/20"
             />
-            {file && <p className="text-xs text-muted-foreground mt-1">{file.name} ({(file.size / 1024).toFixed(1)} КБ)</p>}
+            {file && <p className="text-sm text-muted-foreground mt-1">{file.name} ({(file.size / 1024).toFixed(1)} КБ)</p>}
           </div>
 
           <Button onClick={handleImport} disabled={!file || !table || importing} className="w-full gap-2">
@@ -123,16 +123,16 @@ export const CSVImporter: React.FC = () => {
           </Button>
 
           {result && (
-            <div className={`rounded-lg p-3 text-sm ${result.errors === 0 ? 'bg-green-500/10 border border-green-500/30' : 'bg-yellow-500/10 border border-yellow-500/30'}`}>
+            <div className={`rounded-lg p-3 text-sm ${result.errors === 0 ? 'bg-amber-500/10 border border-amber-500/30' : 'bg-yellow-500/10 border border-yellow-500/30'}`}>
               <div className="flex items-center gap-2 mb-1">
-                {result.errors === 0 ? <CheckCircle className="h-4 w-4 text-green-400" /> : <XCircle className="h-4 w-4 text-yellow-400" />}
+                {result.errors === 0 ? <CheckCircle className="h-4 w-4 text-amber-400" /> : <XCircle className="h-4 w-4 text-yellow-400" />}
                 <span className="font-medium">{result.errors === 0 ? 'Успешно' : 'Частично'}</span>
               </div>
               <p>Всего строк: {result.total_rows}</p>
               <p>Загружено: {result.inserted}</p>
               {result.errors > 0 && <p>Ошибок: {result.errors}</p>}
               {result.error_messages?.length > 0 && (
-                <div className="mt-2 text-xs text-muted-foreground">
+                <div className="mt-2 text-sm text-muted-foreground">
                   {result.error_messages.map((m, i) => <p key={i}>{m}</p>)}
                 </div>
               )}

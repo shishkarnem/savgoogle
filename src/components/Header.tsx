@@ -3,19 +3,23 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { useTelegramAuth } from '@/contexts/TelegramAuthContext';
 import { AuthModal } from '@/components/auth/AuthModal';
 import { BrandLogo } from '@/components/BrandLogo';
-import { LogIn, Store, Handshake, Activity, Calculator, Layers } from 'lucide-react';
+import { PWAInstallButton } from '@/components/pwa/PWAInstallButton';
+import { DIRECT_ASSETS } from '@/utils/fileStorage';
+import { LogIn, Store, Handshake, Activity, Calculator, Layers, BookOpen } from 'lucide-react';
 
 interface HeaderProps {
   onLogoClick?: () => void;
+  fullWidth?: boolean;
 }
 
-export const Header: React.FC<HeaderProps> = ({ onLogoClick }) => {
+export const Header: React.FC<HeaderProps> = ({ onLogoClick, fullWidth = false }) => {
   const navigate = useNavigate();
   const location = useLocation();
   const isMarketplace = location.pathname.startsWith('/marketplace');
   const isPartner = location.pathname.startsWith('/partner') || location.pathname.startsWith('/greenland');
   const isPlans = location.pathname.startsWith('/ai-seller/plans');
   const isCalculator = location.pathname.startsWith('/calculator');
+  const isBlog = location.pathname.startsWith('/blog');
   const { profile, isTelegramWebApp, authToken } = useTelegramAuth();
   const [showAuthModal, setShowAuthModal] = useState(false);
 
@@ -104,14 +108,14 @@ export const Header: React.FC<HeaderProps> = ({ onLogoClick }) => {
   return (
     <>
       <AuthModal isOpen={showAuthModal} onClose={() => setShowAuthModal(false)} />
-      <header className="w-full max-w-7xl mb-6 flex justify-between items-center bg-transparent px-1 sm:px-2 py-2 border-0 ring-0 shadow-none relative z-30">
+      <header className={`w-full ${fullWidth ? '' : 'max-w-7xl'} mb-6 flex justify-between items-center bg-transparent px-1 sm:px-2 py-2 border-0 ring-0 shadow-none relative z-30`}>
         {/* Logo - Left with pulsing glowing shadow */}
         <BrandLogo
           onClick={handleLogoClick}
           showText
           title={isPartner ? 'ИИ-Гренландия' : 'SAV AI'}
           subtext={isPartner ? 'Цифровое государство партнёров' : 'Платформа ИИ-агентов и автоматизации бизнеса'}
-          logoSrc={isPartner ? '/file/36/gerb.png' : '/file/16/logo.png'}
+          logoSrc={isPartner ? DIRECT_ASSETS.GREENLAND_GERB : DIRECT_ASSETS.LOGO}
           imageClassName={isPartner ? 'partner-logo-filter' : ''}
         />
 
@@ -150,6 +154,20 @@ export const Header: React.FC<HeaderProps> = ({ onLogoClick }) => {
           )}
 
           <button
+            onClick={() => navigate('/blog')}
+            className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-sm font-medium transition-all duration-300 relative overflow-hidden ${
+              isBlog
+                ? 'liquid-bubble-gold text-stone-950 font-bold'
+                : 'liquid-bubble-secondary text-amber-100 hover:text-white'
+            }`}
+            title="База знаний и статьи об ИИ"
+          >
+            <span className="liquid-bubble-glare" />
+            <BookOpen className={`w-4 h-4 relative z-10 ${isBlog ? 'text-stone-950' : 'text-amber-300'}`} />
+            <span className="hidden sm:inline relative z-10">Блог</span>
+          </button>
+
+          <button
             onClick={() => navigate('/marketplace')}
             className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-sm font-medium transition-all duration-300 relative overflow-hidden ${
               isMarketplace
@@ -176,6 +194,8 @@ export const Header: React.FC<HeaderProps> = ({ onLogoClick }) => {
             <Handshake className={`w-4 h-4 relative z-10 ${isPartner ? 'text-stone-950' : 'text-amber-300'}`} />
             <span className="hidden sm:inline relative z-10">Партнёрам</span>
           </button>
+
+          <PWAInstallButton />
         </div>
       </header>
     </>

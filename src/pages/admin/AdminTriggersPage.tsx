@@ -159,7 +159,7 @@ export const AdminTriggersPage: React.FC = () => {
                       Таблица: <span className="text-white font-semibold">{log.table_name}</span> (ID: {log.record_id})
                     </div>
                     {log.new_data && (
-                      <div className="mt-1.5 text-white/60 font-mono text-xs truncate">
+                      <div className="mt-1.5 text-white/60 font-mono text-sm truncate">
                         Данные: {log.new_data}
                       </div>
                     )}

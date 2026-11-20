@@ -28,7 +28,7 @@ import { AccessDenied } from '@/components/crm/AccessDenied';
 import { BulkActionsBar } from '@/components/crm/BulkActionsBar';
 import { CSVImporter } from '@/components/crm/CSVImporter';
 import { AddClientModal } from '@/components/crm/AddClientModal';
-import { MemeAutopilotManager } from '@/components/crm/MemeAutopilotManager';
+import { MemeAutopilotManager } from '@/components/crm/autopilot/MemeAutopilotManager';
 
 type Client = any;
 
@@ -330,11 +330,11 @@ const AdminCRM: React.FC = () => {
               {client.full_name || client.telegram_client || 'Без имени'}
             </div>
             {hasTg ? (
-              <div className="text-xs text-amber-300 font-mono mt-0.5">
+              <div className="text-sm text-amber-300 font-mono mt-0.5">
                 Telegram ID: {cleanTg}
               </div>
             ) : (
-              <div className="text-xs text-zinc-400 mt-0.5">
+              <div className="text-sm text-zinc-400 mt-0.5">
                 Telegram не привязан
               </div>
             )}
@@ -361,17 +361,17 @@ const AdminCRM: React.FC = () => {
         <div className="container mx-auto px-4 py-3">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-3 shrink-0">
-              <button onClick={() => navigate('/')} className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center text-primary font-black text-[10px] hover:bg-primary/20 transition-colors shrink-0" title="На главную">SAV</button>
+              <button onClick={() => navigate('/')} className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center text-primary font-black text-sm hover:bg-primary/20 transition-colors shrink-0" title="На главную">SAV</button>
               <div className="flex items-center gap-2">
                 <div className="p-1.5 rounded-md bg-primary/10"><Users className="h-4 w-4 text-primary" /></div>
-                <div><h1 className="text-base font-bold leading-tight">CRM</h1><p className="text-[10px] text-muted-foreground">{clients?.length || 0} записей</p></div>
+                <div><h1 className="text-base font-bold leading-tight">CRM</h1><p className="text-sm text-muted-foreground">{clients?.length || 0} записей</p></div>
               </div>
             </div>
             <div className="flex items-center gap-1.5 flex-wrap justify-end">
               {/* Sync dropdown */}
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button variant="outline" size="sm" className="gap-1 h-7 text-xs">
+                  <Button variant="outline" size="sm" className="gap-1 h-7 text-sm">
                     <RefreshCw className={`h-3.5 w-3.5 ${isSyncingClients || isSyncingExperts || isBulkSyncing ? 'animate-spin' : ''}`} />
                     <span className="hidden sm:inline">Синхр.</span>
                     <ChevronDown className="h-3 w-3" />
@@ -397,7 +397,7 @@ const AdminCRM: React.FC = () => {
                 variant="outline"
                 size="sm"
                 onClick={() => setAddClientOpen(true)}
-                className="gap-1.5 h-7 text-xs bg-amber-400/15 hover:bg-amber-400/25 text-amber-300 border-amber-400/40 transition-all font-medium"
+                className="gap-1.5 h-7 text-sm bg-amber-400/15 hover:bg-amber-400/25 text-amber-300 border-amber-400/40 transition-all font-medium"
                 title="Добавить клиента вручную в базу CRM"
               >
                 <UserPlus className="h-3.5 w-3.5 text-amber-400" />
@@ -410,7 +410,7 @@ const AdminCRM: React.FC = () => {
               {accessLevel === 'admin' && (
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
-                    <Button variant="outline" size="sm" className="gap-1 h-7 text-xs">
+                    <Button variant="outline" size="sm" className="gap-1 h-7 text-sm">
                       <Menu className="h-3.5 w-3.5" />
                       <span className="hidden sm:inline">Админ</span>
                       <ChevronDown className="h-3 w-3" />
@@ -430,14 +430,14 @@ const AdminCRM: React.FC = () => {
                 </DropdownMenu>
               )}
               {accessLevel !== 'admin' && (
-                <Button variant="outline" size="sm" onClick={() => navigate('/admin/crm/dashboard')} className="gap-1 h-7 text-xs"><BarChart3 className="h-3.5 w-3.5" /></Button>
+                <Button variant="outline" size="sm" onClick={() => navigate('/admin/crm/dashboard')} className="gap-1 h-7 text-sm"><BarChart3 className="h-3.5 w-3.5" /></Button>
               )}
 
               <Tabs value={viewMode} onValueChange={(v) => setViewMode(v as 'table' | 'kanban' | 'autopilot')}>
                 <TabsList className="h-7">
-                  <TabsTrigger value="table" className="gap-1 h-6 text-xs px-2" title="Таблица клиентов"><List className="h-3.5 w-3.5" /></TabsTrigger>
-                  <TabsTrigger value="kanban" className="gap-1 h-6 text-xs px-2" title="Канбан-доска"><LayoutGrid className="h-3.5 w-3.5" /></TabsTrigger>
-                  <TabsTrigger value="autopilot" className="gap-1 h-6 text-xs px-2 text-amber-300 font-semibold" title="Мем-Автопилот (раз в 2 дня 07:00 МСК)"><Sparkles className="h-3 w-3 text-amber-400" /><span className="hidden md:inline">Автопилот</span></TabsTrigger>
+                  <TabsTrigger value="table" className="gap-1 h-6 text-sm px-2" title="Таблица клиентов"><List className="h-3.5 w-3.5" /></TabsTrigger>
+                  <TabsTrigger value="kanban" className="gap-1 h-6 text-sm px-2" title="Канбан-доска"><LayoutGrid className="h-3.5 w-3.5" /></TabsTrigger>
+                  <TabsTrigger value="autopilot" className="gap-1 h-6 text-sm px-2 text-amber-300 font-semibold" title="Мем-Автопилот (раз в 2 дня 07:00 МСК)"><Sparkles className="h-3 w-3 text-amber-400" /><span className="hidden md:inline">Автопилот</span></TabsTrigger>
                 </TabsList>
               </Tabs>
               {viewMode === 'table' && <SettingsConstructor mode="table" tableColumns={tableColumns} onToggleTableColumn={toggleTableColumn} onResetTableColumns={resetTableColumns} />}
@@ -459,10 +459,10 @@ const AdminCRM: React.FC = () => {
                 {aiMatchedIds !== null && aiSearchEnabled && <span className="ml-2 text-amber-400 font-semibold">(ИИ-поиск)</span>}
               </div>
               <div className="flex items-center gap-2">
-                <span className="text-xs text-zinc-400">Строк:</span>
+                <span className="text-sm text-zinc-400">Строк:</span>
                 {PAGE_SIZE_OPTIONS.map(size => (
                   <button key={size} onClick={() => { setPageSize(size); setCurrentPage(1); }}
-                    className={`text-xs px-2 py-0.5 rounded-lg border transition-all ${pageSize === size ? 'bg-amber-400/20 border-amber-400/50 text-amber-300 font-bold' : 'border-white/10 text-zinc-400 hover:text-white hover:border-white/20'}`}>
+                    className={`text-sm px-2 py-0.5 rounded-lg border transition-all ${pageSize === size ? 'bg-amber-400/20 border-amber-400/50 text-amber-300 font-bold' : 'border-white/10 text-zinc-400 hover:text-white hover:border-white/20'}`}>
                     {size === -1 ? 'Все' : size}
                   </button>
                 ))}
@@ -497,7 +497,7 @@ const AdminCRM: React.FC = () => {
                     variant="outline"
                     size="sm"
                     onClick={() => scrollTable('left')}
-                    className="h-8 px-2.5 text-xs bg-white/5 hover:bg-white/10 border-white/15 text-zinc-200 gap-1 shrink-0"
+                    className="h-8 px-2.5 text-sm bg-white/5 hover:bg-white/10 border-white/15 text-zinc-200 gap-1 shrink-0"
                     title="Прокрутить влево"
                   >
                     <ChevronLeft className="h-3.5 w-3.5 text-amber-400" />
@@ -521,7 +521,7 @@ const AdminCRM: React.FC = () => {
                     variant="outline"
                     size="sm"
                     onClick={() => scrollTable('right')}
-                    className="h-8 px-2.5 text-xs bg-white/5 hover:bg-white/10 border-white/15 text-zinc-200 gap-1 shrink-0"
+                    className="h-8 px-2.5 text-sm bg-white/5 hover:bg-white/10 border-white/15 text-zinc-200 gap-1 shrink-0"
                     title="Прокрутить вправо"
                   >
                     <span className="hidden md:inline">Вправо</span>
@@ -530,7 +530,7 @@ const AdminCRM: React.FC = () => {
                 </div>
 
                 <div className="flex items-center gap-1.5 shrink-0">
-                  <span className="text-xs font-mono text-amber-300/90 bg-amber-400/10 px-2 py-0.5 rounded border border-amber-400/20">
+                  <span className="text-sm font-mono text-amber-300/90 bg-amber-400/10 px-2 py-0.5 rounded border border-amber-400/20">
                     {Math.round(tableScrollProgress)}%
                   </span>
                 </div>
@@ -578,7 +578,7 @@ const AdminCRM: React.FC = () => {
                                       setCurrentPage(1);
                                     }}
                                     placeholder="Поиск..."
-                                    className="h-6 text-xs bg-zinc-900 border-white/15 text-zinc-100 rounded-lg min-w-0"
+                                    className="h-6 text-sm bg-zinc-900 border-white/15 text-zinc-100 rounded-lg min-w-0"
                                     autoFocus
                                   />
                                   <button

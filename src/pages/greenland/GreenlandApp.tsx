@@ -8,11 +8,13 @@ import { AccessDenied } from '@/components/greenland/AccessDenied';
 import { LoadingScreen } from '@/components/greenland/LoadingScreen';
 import { Language, CityNode, Theme } from '@/types';
 import { CITIES, IMAGES, SHEET_DATA } from '@/greenlandConstants';
+import { DIRECT_ASSETS } from '@/utils/fileStorage';
 import { useTelegramUser } from '@/hooks/useTelegramUser';
 import { protalkDb } from '@/integrations/protalk/client';
 import { useAccessControl } from '@/hooks/useAccessControl';
 import { ExternalLink, Send, Shield } from 'lucide-react';
 import GlobalFooter from '@/components/GlobalFooter';
+import PageSeo, { buildBreadcrumbJsonLd } from '@/components/common/PageSeo';
 
 import GreenlandHomePage from './GreenlandHomePage';
 import GreenlandImmigrationPage from './GreenlandImmigrationPage';
@@ -22,6 +24,7 @@ import GreenlandAdminPage from './GreenlandAdminPage';
 
 export default function GreenlandApp() {
   const navigate = useNavigate();
+  const routerLocation = useLocation();
   const { profile: tgProfile, loading: tgLoading, isTelegram } = useTelegramUser();
   const { hasAccess, loading: accessLoading, context } = useAccessControl(tgProfile?.telegram_id || null);
   
@@ -32,10 +35,10 @@ export default function GreenlandApp() {
 
   const [mapImage, setMapImage] = useState<string>(() => {
     const saved = localStorage.getItem('gl_map_image');
-    if (!saved || saved.includes('ibb.co') || saved.includes('Map-GL2.png') || saved.includes('/file/30/map.jpg')) {
-      return '/file/34/map.jpg';
+    if (!saved || saved.includes('ibb.co') || saved.includes('Map-GL2.png') || saved.includes('/file/')) {
+      return DIRECT_ASSETS.GREENLAND_MAP;
     }
-    return saved || '/file/34/map.jpg';
+    return saved || DIRECT_ASSETS.GREENLAND_MAP;
   });
 
   const [lang, setLang] = useState<Language>('ru');
@@ -298,12 +301,26 @@ export default function GreenlandApp() {
   }
 
   const isFullWidthRoute =
-    location.pathname.includes('/profile') ||
-    location.pathname.includes('/admin') ||
-    location.pathname.includes('/treasury');
+    routerLocation.pathname.includes('/profile') ||
+    routerLocation.pathname.includes('/admin') ||
+    routerLocation.pathname.includes('/treasury');
+
+  const isPrivatePartnerRoute =
+    routerLocation.pathname.includes('/admin') || routerLocation.pathname.includes('/profile');
 
   return (
     <div className="relative min-h-screen text-slate-100 flex flex-col items-center p-1 sm:p-3 md:p-6 transition-colors duration-300 overflow-x-hidden">
+      <PageSeo
+        title="Партнерская экосистема ИИ-Гренландия — SAV AI"
+        description="Станьте партнером SAV AI: комиссия от 10% до 50%, готовые инструменты продаж ИИ-агентов, база знаний и статус резидента."
+        keywords="партнерская программа SAV AI, ИИ Гренландия, заработок на нейросетях, реферальная программа"
+        canonicalPath={routerLocation.pathname.startsWith('/greenland') ? '/greenland' : '/partner'}
+        noindex={isPrivatePartnerRoute}
+        jsonLd={buildBreadcrumbJsonLd([
+          { name: 'Главная', path: '/' },
+          { name: 'Партнерская экосистема', path: '/partner' }
+        ])}
+      />
       {showBrowserWarning && <BrowserWarningModal lang={lang} />}
       
       {/* Unified SAV AI Header */}
@@ -383,8 +400,10 @@ export default function GreenlandApp() {
         </main>
       </div>
 
-      {/* Unified Global Footer */}
-      <GlobalFooter />
+      {/* Unified Global Footer (Desktop) */}
+      <div className="hidden md:block w-full">
+        <GlobalFooter />
+      </div>
 
       <ChatWidget lang={lang} appData={appData} />
     </div>

@@ -25,8 +25,8 @@ const MEDIA_TYPE_LABELS: Record<MediaType, string> = {
 const BUTTON_STYLE_COLORS: Record<string, { bg: string; border: string; text: string }> = {
   default: { bg: 'bg-[#3390ec]/20', border: 'border-[#3390ec]/40', text: 'text-[#3390ec]' },
   primary: { bg: 'bg-[#3390ec]/30', border: 'border-[#3390ec]/60', text: 'text-[#3390ec]' },
-  success: { bg: 'bg-green-500/20', border: 'border-green-500/40', text: 'text-green-400' },
-  danger: { bg: 'bg-red-500/20', border: 'border-red-500/40', text: 'text-red-400' },
+  success: { bg: 'bg-amber-500/20', border: 'border-amber-500/40', text: 'text-amber-400' },
+  danger: { bg: 'bg-white/10', border: 'border-white/25', text: 'text-white/80' },
 };
 
 interface MacroEditorProps {
@@ -103,12 +103,12 @@ const MacroEditor: React.FC<MacroEditorProps> = ({ value, onChange, fields, medi
   const categories = ['client', 'project', 'finance', 'expert', 'dates', 'protalk', 'documents', 'other'] as const;
   const groupedFields = categories.map(cat => ({ key: cat, label: CATEGORY_LABELS[cat], fields: fields.filter(f => f.category === cat) })).filter(g => g.fields.length > 0);
 
-  const btnSize = compact ? 'h-6 px-1.5 text-[10px]' : 'h-7 px-2 text-xs';
+  const btnSize = compact ? 'h-6 px-1.5 text-sm' : 'h-7 px-2 text-sm';
   const iconSize = compact ? 'w-3 h-3' : 'w-3.5 h-3.5';
 
   return (
     <div className="space-y-2 w-full min-w-0 overflow-x-hidden">
-      <Label className={`${compact ? 'text-xs' : 'text-sm'} font-medium flex items-center gap-2`}><Type className={iconSize} />Макро-редактор (HTML)</Label>
+      <Label className={`${compact ? 'text-sm' : 'text-sm'} font-medium flex items-center gap-2`}><Type className={iconSize} />Макро-редактор (HTML)</Label>
 
       <div className="flex items-center gap-0.5 p-1 border border-border rounded-lg bg-muted/30 flex-wrap">
         <Button type="button" variant="ghost" size="sm" className={`${btnSize} font-bold`} onClick={() => wrapSelection('bold')}><Bold className={iconSize} /></Button>
@@ -117,7 +117,7 @@ const MacroEditor: React.FC<MacroEditorProps> = ({ value, onChange, fields, medi
         <Button type="button" variant="ghost" size="sm" className={btnSize} onClick={() => wrapSelection('mono')}><Terminal className={iconSize} /></Button>
         <Button type="button" variant="ghost" size="sm" className={btnSize} onClick={() => wrapSelection('quote')}><Quote className={iconSize} /></Button>
         <div className="w-px h-4 bg-border mx-0.5" />
-        <Button type="button" variant="ghost" size="sm" className={btnSize} onClick={handleConvertMarkdown}><span className="text-[9px] font-mono">MD→HTML</span></Button>
+        <Button type="button" variant="ghost" size="sm" className={btnSize} onClick={handleConvertMarkdown}><span className="text-sm font-mono">MD→HTML</span></Button>
         <div className="w-px h-4 bg-border mx-0.5" />
         <Popover>
           <PopoverTrigger asChild><Button type="button" variant="outline" size="sm" className={`${btnSize} gap-0.5`}><Plus className={iconSize} />Макрос</Button></PopoverTrigger>
@@ -126,10 +126,10 @@ const MacroEditor: React.FC<MacroEditorProps> = ({ value, onChange, fields, medi
               <div className="p-2 space-y-2">
                 {groupedFields.map(g => (
                   <div key={g.key}>
-                    <p className="text-[10px] text-muted-foreground uppercase tracking-wide px-2 py-1">{g.label}</p>
+                    <p className="text-sm text-muted-foreground tracking-wide px-2 py-1">{g.label}</p>
                     {g.fields.map(f => (
-                      <button key={f.key} type="button" className="w-full text-left px-2 py-1.5 text-xs rounded hover:bg-accent flex items-center gap-2" onClick={() => insertFieldMacro(f)}>
-                        <span className="text-muted-foreground shrink-0">{f.icon}</span><span className="flex-1">{f.label}</span><span className="text-[10px] text-muted-foreground font-mono">{`{{${f.key}}}`}</span>
+                      <button key={f.key} type="button" className="w-full text-left px-2 py-1.5 text-sm rounded hover:bg-accent flex items-center gap-2" onClick={() => insertFieldMacro(f)}>
+                        <span className="text-muted-foreground shrink-0">{f.icon}</span><span className="flex-1">{f.label}</span><span className="text-sm text-muted-foreground font-mono">{`{{${f.key}}}`}</span>
                       </button>
                     ))}
                   </div>
@@ -143,26 +143,26 @@ const MacroEditor: React.FC<MacroEditorProps> = ({ value, onChange, fields, medi
       <Textarea ref={textareaRef} value={value} onChange={(e) => onChange(e.target.value)} placeholder="Введите текст с макросами: {{full_name}}, {{tariff}}..." className={`${compact ? 'min-h-[100px]' : 'min-h-[200px]'} font-mono text-sm resize-y w-full`} />
 
       <div className="flex flex-wrap items-start justify-between gap-1">
-        <div className="text-[10px] text-muted-foreground"><b>Разделители:</b> ✂️✂️✂️ или :: — разбивают на сообщения</div>
-        <span className={`text-[10px] ${value.length > charLimit ? 'text-destructive font-bold' : 'text-muted-foreground'}`}>{value.length}/{charLimit}</span>
+        <div className="text-sm text-muted-foreground"><b>Разделители:</b> ✂️✂️✂️ или :: — разбивают на сообщения</div>
+        <span className={`text-sm ${value.length > charLimit ? 'text-destructive font-bold' : 'text-muted-foreground'}`}>{value.length}/{charLimit}</span>
       </div>
 
       {/* Unified preview: always show split parts with media + buttons */}
       {(value.trim() || media.some(m => m.url.trim())) && (
         <div className="space-y-1.5">
-          <Label className="text-[10px] text-muted-foreground flex items-center gap-1">
+          <Label className="text-sm text-muted-foreground flex items-center gap-1">
             <Eye className={iconSize} />
             Предпросмотр{previewClient ? `: ${previewClient.full_name || 'Клиент'}` : ''}
             {previewParts.length > 1 && <span className="ml-1">({previewParts.length} сообщений)</span>}
           </Label>
-          <div className="bg-[#1a1a1a] rounded-lg p-3 text-xs text-white/80 space-y-2">
+          <div className="bg-[#1a1a1a] rounded-lg p-3 text-sm text-white/80 space-y-2">
             {previewParts.map((part, partIdx) => (
               <div key={partIdx} className={previewParts.length > 1 ? 'border-l-2 border-white/10 pl-2' : ''}>
                 {/* Part label if multiple */}
                 {previewParts.length > 1 && (
                   <div className="flex justify-between mb-1">
-                    <span className="text-[9px] text-white/30">Часть {partIdx + 1}</span>
-                    <span className="text-[9px] text-white/30">{part.text.length} симв.</span>
+                    <span className="text-sm text-white/30">Часть {partIdx + 1}</span>
+                    <span className="text-sm text-white/30">{part.text.length} симв.</span>
                   </div>
                 )}
                 {/* UI-attached media (only in first part) */}
@@ -171,11 +171,11 @@ const MacroEditor: React.FC<MacroEditorProps> = ({ value, onChange, fields, medi
                     {media.filter(m => m.url.trim()).map(m => (
                       <div key={m.id}>
                         {m.type === 'photo' ? (
-                          <img src={m.url} alt="preview" className="rounded max-w-full max-h-40 object-cover" onError={(e) => { (e.target as HTMLImageElement).outerHTML = `<span class="text-[10px] opacity-50">🖼 ${m.url}</span>`; }} />
+                          <img src={m.url} alt="preview" className="rounded max-w-full max-h-40 object-cover" onError={(e) => { (e.target as HTMLImageElement).outerHTML = `<span class="text-sm opacity-50">🖼 ${m.url}</span>`; }} />
                         ) : m.type === 'video' ? (
                           <video src={m.url} controls className="rounded max-w-full max-h-40" />
                         ) : (
-                          <span className="text-[10px] opacity-70">📄 {m.url.split('/').pop() || 'файл'}</span>
+                          <span className="text-sm opacity-70">📄 {m.url.split('/').pop() || 'файл'}</span>
                         )}
                       </div>
                     ))}
@@ -187,11 +187,11 @@ const MacroEditor: React.FC<MacroEditorProps> = ({ value, onChange, fields, medi
                     {part.media.map((m, mIdx) => (
                       <div key={mIdx}>
                         {m.type === 'photo' ? (
-                          <img src={m.source} alt="media" className="rounded max-w-full max-h-32 object-cover" onError={(e) => { (e.target as HTMLImageElement).outerHTML = `<span class="text-[10px] opacity-50">🖼 ${m.source}</span>`; }} />
+                          <img src={m.source} alt="media" className="rounded max-w-full max-h-32 object-cover" onError={(e) => { (e.target as HTMLImageElement).outerHTML = `<span class="text-sm opacity-50">🖼 ${m.source}</span>`; }} />
                         ) : m.type === 'video' ? (
                           <video src={m.source} controls className="rounded max-w-full max-h-32" />
                         ) : (
-                          <span className="text-[10px] opacity-70">{m.type === 'document' ? '📄' : '📎'} {m.source.split('/').pop() || 'файл'}</span>
+                          <span className="text-sm opacity-70">{m.type === 'document' ? '📄' : '📎'} {m.source.split('/').pop() || 'файл'}</span>
                         )}
                       </div>
                     ))}
@@ -208,7 +208,7 @@ const MacroEditor: React.FC<MacroEditorProps> = ({ value, onChange, fields, medi
                         {row.buttons.map((btn, bIdx) => {
                           const colors = BUTTON_STYLE_COLORS[btn.style || 'default'] || BUTTON_STYLE_COLORS.default;
                           return (
-                            <div key={bIdx} className={`flex-1 min-w-[60px] text-center py-1 px-2 rounded ${colors.bg} border ${colors.border} text-[10px] ${colors.text} truncate`}>
+                            <div key={bIdx} className={`flex-1 min-w-[60px] text-center py-1 px-2 rounded ${colors.bg} border ${colors.border} text-sm ${colors.text} truncate`}>
                               {btn.type === 'link' && '🔗 '}{btn.type === 'webapp' && '🌐 '}{btn.text}
                             </div>
                           );
@@ -219,7 +219,7 @@ const MacroEditor: React.FC<MacroEditorProps> = ({ value, onChange, fields, medi
                 )}
                 {/* Separator between parts */}
                 {partIdx < previewParts.length - 1 && (
-                  <div className="flex items-center gap-2 my-2 opacity-30"><div className="flex-1 h-px bg-white/30" /><span className="text-[9px]">✂️</span><div className="flex-1 h-px bg-white/30" /></div>
+                  <div className="flex items-center gap-2 my-2 opacity-30"><div className="flex-1 h-px bg-white/30" /><span className="text-sm">✂️</span><div className="flex-1 h-px bg-white/30" /></div>
                 )}
               </div>
             ))}
@@ -230,26 +230,26 @@ const MacroEditor: React.FC<MacroEditorProps> = ({ value, onChange, fields, medi
       {onMediaChange && (
         <div className="space-y-2 border-t border-border pt-2">
           <div className="flex items-center justify-between">
-            <Label className={`${compact ? 'text-[10px]' : 'text-xs'} flex items-center gap-1`}><Image className={iconSize} />Медиафайлы</Label>
+            <Label className={`${compact ? 'text-sm' : 'text-sm'} flex items-center gap-1`}><Image className={iconSize} />Медиафайлы</Label>
             <Button variant="ghost" size="sm" onClick={addMedia} className={`${btnSize} gap-0.5`}><Plus className={iconSize} />Добавить</Button>
           </div>
           {media.length > 0 && onUseMediaCaptionChange && (
-            <div className="flex items-center gap-2"><Switch checked={useMediaCaption} onCheckedChange={onUseMediaCaptionChange} className="scale-75" /><Label className="text-[10px]">Текст как подпись (лимит 1000)</Label></div>
+            <div className="flex items-center gap-2"><Switch checked={useMediaCaption} onCheckedChange={onUseMediaCaptionChange} className="scale-75" /><Label className="text-sm">Текст как подпись (лимит 1000)</Label></div>
           )}
           {media.map(m => (
             <div key={m.id} className="flex flex-col sm:flex-row items-stretch sm:items-center gap-1.5">
               <Select value={m.type} onValueChange={(v: MediaType) => updateMedia(m.id, { type: v })}>
-                <SelectTrigger className="w-full sm:w-20 h-7 text-[10px]"><SelectValue /></SelectTrigger>
-                <SelectContent>{Object.entries(MEDIA_TYPE_LABELS).map(([k, l]) => <SelectItem key={k} value={k} className="text-xs">{l}</SelectItem>)}</SelectContent>
+                <SelectTrigger className="w-full sm:w-20 h-7 text-sm"><SelectValue /></SelectTrigger>
+                <SelectContent>{Object.entries(MEDIA_TYPE_LABELS).map(([k, l]) => <SelectItem key={k} value={k} className="text-sm">{l}</SelectItem>)}</SelectContent>
               </Select>
-              <Input value={m.url} onChange={(e) => updateMedia(m.id, { url: e.target.value })} placeholder="URL или file_id" className="flex-1 min-w-0 h-7 text-[10px]" />
+              <Input value={m.url} onChange={(e) => updateMedia(m.id, { url: e.target.value })} placeholder="URL или file_id" className="flex-1 min-w-0 h-7 text-sm" />
               <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0" onClick={() => removeMedia(m.id)}><Trash2 className="w-3 h-3 text-destructive" /></Button>
             </div>
           ))}
         </div>
       )}
 
-      <div className="text-[10px] text-muted-foreground space-y-0.5 break-words">
+      <div className="text-sm text-muted-foreground space-y-0.5 break-words">
         <p><b>Формат:</b> HTML. {'<b>жирный</b>'}, {'<i>курсив</i>'}, {'<a href="url">ссылка</a>'}</p>
         <p><b>Макросы:</b> {`{{field_key}}`} — подставляются при отправке</p>
         <p><b>Медиа:</b> {'##IMG:url##'}, {'##VIDEO:url##'}, {'##FILE:url##'}</p>

@@ -101,17 +101,17 @@ const CRMTelegramProfiles: React.FC = () => {
                     <TableCell>
                       <Avatar className="h-9 w-9">
                         {p.photo_url ? <AvatarImage src={p.photo_url} alt={p.first_name || ''} /> : null}
-                        <AvatarFallback className="text-[10px] bg-primary/20 text-primary">
+                        <AvatarFallback className="text-sm bg-primary/20 text-primary">
                           {(p.first_name?.[0] || '') + (p.last_name?.[0] || '') || '?'}
                         </AvatarFallback>
                       </Avatar>
                     </TableCell>
                     <TableCell className="text-sm font-medium">{[p.first_name, p.last_name].filter(Boolean).join(' ') || '—'}</TableCell>
                     <TableCell className="text-sm">{p.username ? `@${p.username}` : '—'}</TableCell>
-                    <TableCell className="text-xs font-mono">{p.telegram_id}</TableCell>
-                    <TableCell className="text-xs font-mono">{p.referral_code || '—'}</TableCell>
-                    <TableCell className="text-xs">{p.referred_by || '—'}</TableCell>
-                    <TableCell className="text-xs whitespace-nowrap">{format(new Date(p.created_at), 'dd.MM.yy HH:mm', { locale: ru })}</TableCell>
+                    <TableCell className="text-sm font-mono">{p.telegram_id}</TableCell>
+                    <TableCell className="text-sm font-mono">{p.referral_code || '—'}</TableCell>
+                    <TableCell className="text-sm">{p.referred_by || '—'}</TableCell>
+                    <TableCell className="text-sm whitespace-nowrap">{format(new Date(p.created_at), 'dd.MM.yy HH:mm', { locale: ru })}</TableCell>
                   </TableRow>
                 ))}
                 {paginated.length === 0 && <TableRow><TableCell colSpan={7} className="text-center py-8 text-muted-foreground">Нет профилей</TableCell></TableRow>}

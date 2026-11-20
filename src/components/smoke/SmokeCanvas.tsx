@@ -44,16 +44,30 @@ export const SmokeCanvas: React.FC<SmokeCanvasProps> = ({
     let animationFrameId: number;
     let width = 0;
     let height = 0;
+    let isVisible = true;
+    let lastRenderTime = 0;
+    const isMobile = window.innerWidth < 768;
+    const targetFpsInterval = isMobile ? 33.33 : 16.66; // 30 FPS on mobile, 60 FPS on desktop
     const particles: Particle[] = [];
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0];
+        isVisible = entry ? entry.isIntersecting : true;
+      },
+      { threshold: 0.05 }
+    );
+    observer.observe(canvas);
 
     const handleResize = () => {
       if (!canvas) return;
       const rect = canvas.getBoundingClientRect();
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      // Cap DPR to 1.25 on mobile to cut pixel fill rate by up to 75%
+      const dpr = Math.min(window.devicePixelRatio || 1, isMobile ? 1.25 : 1.5);
       width = rect.width;
       height = rect.height;
-      canvas.width = width * dpr;
-      canvas.height = height * dpr;
+      canvas.width = Math.max(1, Math.floor(width * dpr));
+      canvas.height = Math.max(1, Math.floor(height * dpr));
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     };
 
@@ -98,12 +112,24 @@ export const SmokeCanvas: React.FC<SmokeCanvasProps> = ({
 
     let frameCount = 0;
 
-    const render = () => {
+    const render = (now: number) => {
+      if (!isVisible || document.hidden) {
+        animationFrameId = requestAnimationFrame(render);
+        return;
+      }
+
+      if (now - lastRenderTime < targetFpsInterval) {
+        animationFrameId = requestAnimationFrame(render);
+        return;
+      }
+      lastRenderTime = now;
+
       frameCount++;
       ctx.clearRect(0, 0, width, height);
 
       // Periodically spawn natural rising smoke plumes
-      if (frameCount % Math.max(2, Math.round(5 / density)) === 0 && particles.length < 90 * density) {
+      const maxLimit = (isMobile ? 45 : 90) * density;
+      if (frameCount % Math.max(2, Math.round(5 / density)) === 0 && particles.length < maxLimit) {
         spawnParticle();
       }
 
@@ -113,7 +139,7 @@ export const SmokeCanvas: React.FC<SmokeCanvasProps> = ({
         const dy = pointerRef.current.y - pointerRef.current.prevY;
         const dist = Math.hypot(dx, dy);
 
-        if (dist > 3 && particles.length < 120 * density) {
+        if (dist > 3 && particles.length < maxLimit * 1.3) {
           spawnParticle(
             pointerRef.current.x + (Math.random() * 16 - 8),
             pointerRef.current.y + (Math.random() * 16 - 8),
@@ -182,7 +208,7 @@ export const SmokeCanvas: React.FC<SmokeCanvasProps> = ({
       animationFrameId = requestAnimationFrame(render);
     };
 
-    render();
+    animationFrameId = requestAnimationFrame(render);
 
     const onPointerMove = (e: MouseEvent | TouchEvent) => {
       const rect = canvas.getBoundingClientRect();
@@ -227,6 +253,7 @@ export const SmokeCanvas: React.FC<SmokeCanvasProps> = ({
 
     return () => {
       cancelAnimationFrame(animationFrameId);
+      observer.disconnect();
       window.removeEventListener('resize', handleResize);
       window.removeEventListener('mousemove', onPointerMove);
       window.removeEventListener('touchmove', onPointerMove);

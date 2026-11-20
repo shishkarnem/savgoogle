@@ -1,5 +1,6 @@
 import React, { forwardRef } from 'react';
 import { CheckCircle, Copy } from 'lucide-react';
+import { DIRECT_ASSETS } from '@/utils/fileStorage';
 
 interface ResidentCardProps {
   fio: string;
@@ -19,7 +20,7 @@ export const ResidentCard = forwardRef<HTMLDivElement, ResidentCardProps>(
       >
         {/* Flag background */}
         <img
-          src="/file/37/flaggerb.png"
+          src={DIRECT_ASSETS.GREENLAND_FLAG}
           crossOrigin="anonymous"
           alt="Flag"
           className="absolute inset-0 w-full h-full object-cover partner-gold-sepia-filter opacity-90"
@@ -32,7 +33,7 @@ export const ResidentCard = forwardRef<HTMLDivElement, ResidentCardProps>(
           <div className="flex justify-between items-start">
             <div className="flex items-center gap-2.5">
               <img
-                src="/file/36/gerb.png"
+                src={DIRECT_ASSETS.GREENLAND_GERB}
                 crossOrigin="anonymous"
                 alt="Герб ИИ-Гренландии"
                 className="w-10 h-10 object-contain partner-gerb-filter drop-shadow-[0_2px_8px_rgba(245,158,11,0.5)]"

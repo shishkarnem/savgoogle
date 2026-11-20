@@ -40,8 +40,8 @@
     --accent: 30 65% 45%;
     --accent-foreground: 45 30% 95%;
 
-    --destructive: 0 84.2% 60.2%;
-    --destructive-foreground: 45 30% 95%;
+    --destructive: 38 74% 48%;
+    --destructive-foreground: 20 30% 5%;
 
     --border: 43 74% 49% / 0.2;
     --input: 43 74% 49% / 0.25;
@@ -74,7 +74,7 @@
     --muted-foreground: 45 30% 75%;
     --accent: 30 65% 45%;
     --accent-foreground: 45 30% 95%;
-    --destructive: 0 62.8% 30.6%;
+    --destructive: 38 70% 40%;
     --destructive-foreground: 45 30% 95%;
     --border: 43 74% 49% / 0.2;
     --input: 43 74% 49% / 0.25;
@@ -87,20 +87,22 @@
     @apply border-border;
   }
 
+  html {
+    font-size: 16px;
+  }
+
   html, body { 
     font-family: 'Outfit', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; 
     color: hsl(var(--foreground));
     background-color: #0c0806;
     overflow-x: hidden;
-    font-size: 15px;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
   }
 
-  /* Universal minimum font-size requirement: >= 14px */
-  body, p, span, a, button, input, textarea, select, label, td, th, li {
-    font-size: max(14px, inherit);
+  body {
+    font-size: 15px;
   }
 
   h1, h2, h3, .steampunk-header {

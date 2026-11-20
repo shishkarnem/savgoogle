@@ -103,7 +103,7 @@ const CalculatorStep7: React.FC = () => {
           <div className="steam-fade space-y-5 w-full">
             <div className="flex justify-between items-center border-b border-foreground/10 pb-3 mb-6">
               <h2 className="text-xl md:text-4xl text-primary">Калькулятор Замены</h2>
-              <button onClick={() => navigate('/')} className="text-primary underline text-xs md:text-base opacity-70 hover:opacity-100 transition-opacity">
+              <button onClick={() => navigate('/')} className="text-primary underline text-sm md:text-base opacity-70 hover:opacity-100 transition-opacity">
                 Вернуться
               </button>
             </div>
@@ -112,7 +112,7 @@ const CalculatorStep7: React.FC = () => {
               <Rivets />
               
               <div className="mb-6">
-                <div className="flex justify-between text-xs text-muted-foreground mb-2">
+                <div className="flex justify-between text-sm text-muted-foreground mb-2">
                   <span>Шаг 7 из 8</span>
                   <span>87%</span>
                 </div>
@@ -164,7 +164,7 @@ const CalculatorStep7: React.FC = () => {
                                 {expert.greeting}{expert.pseudonym}
                               </div>
                               {expert.spheres && (
-                                <div className="text-xs text-muted-foreground line-clamp-1 mt-1">
+                                <div className="text-sm text-muted-foreground line-clamp-1 mt-1">
                                   {expert.spheres}
                                 </div>
                               )}
@@ -191,32 +191,32 @@ const CalculatorStep7: React.FC = () => {
                                 <div className="p-4 border border-t-0 border-primary/20 rounded-b-lg bg-background/50 space-y-3">
                                   {expert.spheres && (
                                     <div>
-                                      <p className="text-primary text-xs uppercase mb-1 opacity-70">💰 Сферы</p>
-                                      <p className="text-xs text-muted-foreground whitespace-pre-wrap leading-relaxed">
+                                      <p className="text-primary text-sm mb-1 opacity-70">💰 Сферы</p>
+                                      <p className="text-sm text-muted-foreground whitespace-pre-wrap leading-relaxed">
                                         {expert.spheres}
                                       </p>
                                     </div>
                                   )}
                                   {expert.tools && (
                                     <div>
-                                      <p className="text-primary text-xs uppercase mb-1 opacity-70">⚒️ Инструменты</p>
-                                      <p className="text-xs text-muted-foreground whitespace-pre-wrap leading-relaxed">
+                                      <p className="text-primary text-sm mb-1 opacity-70">⚒️ Инструменты</p>
+                                      <p className="text-sm text-muted-foreground whitespace-pre-wrap leading-relaxed">
                                         {expert.tools}
                                       </p>
                                     </div>
                                   )}
                                   {expert.cases && (
                                     <div>
-                                      <p className="text-primary text-xs uppercase mb-1 opacity-70">🤖 Кейсы</p>
-                                      <p className="text-xs text-muted-foreground whitespace-pre-wrap leading-relaxed">
+                                      <p className="text-primary text-sm mb-1 opacity-70">🤖 Кейсы</p>
+                                      <p className="text-sm text-muted-foreground whitespace-pre-wrap leading-relaxed">
                                         {expert.cases}
                                       </p>
                                     </div>
                                   )}
                                   {expert.other_info && (
                                     <div>
-                                      <p className="text-primary text-xs uppercase mb-1 opacity-70">📌 Другое</p>
-                                      <p className="text-xs text-muted-foreground whitespace-pre-wrap leading-relaxed">
+                                      <p className="text-primary text-sm mb-1 opacity-70">📌 Другое</p>
+                                      <p className="text-sm text-muted-foreground whitespace-pre-wrap leading-relaxed">
                                         {expert.other_info}
                                       </p>
                                     </div>

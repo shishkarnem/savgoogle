@@ -13,6 +13,7 @@ export interface ProTalkQueryOptions {
   safeMode?: boolean;
   timeoutMs?: number;
   retries?: number;
+  silentOnAbort?: boolean;
 }
 
 export interface ProTalkQueryResult<T = any> {
@@ -22,7 +23,7 @@ export interface ProTalkQueryResult<T = any> {
 }
 
 /**
- * Translates SQLite-specific syntax into valid PostgreSQL SQL:
+ * Translates legacy SQL syntax into valid PostgreSQL SQL:
  * - INSERT OR REPLACE INTO <table> (<cols>) VALUES (<vals>) -> ON CONFLICT (id) DO UPDATE SET ...
  * - INSERT OR IGNORE INTO <table> -> ON CONFLICT DO NOTHING
  * - PRAGMA table_info(<table>) -> information_schema.columns
@@ -128,6 +129,40 @@ async function resilientProTalkFetch(bodyJson: any, timeoutMs = 25000, maxRetrie
 }
 
 /**
+ * Resilient HTTP fetch for BD ProTalk control endpoints (cron, triggers, functions, status)
+ */
+export async function resilientProTalkControlFetch(
+  url: string,
+  init: RequestInit = {},
+  timeoutMs = 15000,
+  maxRetries = 2
+): Promise<Response> {
+  let lastError: any = null;
+
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+
+    try {
+      const res = await fetch(url, {
+        ...init,
+        signal: controller.signal
+      });
+      clearTimeout(timer);
+      return res;
+    } catch (err: any) {
+      clearTimeout(timer);
+      lastError = err;
+      if (attempt < maxRetries) {
+        await new Promise(r => setTimeout(r, 500 * (attempt + 1)));
+      }
+    }
+  }
+
+  throw lastError || new Error('ProTalk control endpoint timeout');
+}
+
+/**
  * Executes a SQL query against BD ProTalk PostgreSQL
  */
 export async function executeProTalkQuery<T = any>(
@@ -163,8 +198,71 @@ export async function executeProTalkQuery<T = any>(
 
     return (data.rows || []) as T[];
   } catch (err: any) {
-    console.error(`[ProTalk DB Error] Query failed: ${formattedQuery.slice(0, 120)}...`, err.message);
+    const isAbort = err?.name === 'AbortError' || /aborted|timeout/i.test(String(err?.message || ''));
+    if (options.silentOnAbort && isAbort) {
+      console.warn(`[ProTalk DB Preload Timeout] Soft preload aborted for ${formattedQuery.slice(0, 80)}...`);
+    } else {
+      console.error(`[ProTalk DB Error] Query failed: ${formattedQuery.slice(0, 120)}...`, err.message);
+    }
     throw err;
+  }
+}
+
+/**
+ * Helper to detect auto-increment primary key sequence collisions (PostgreSQL 23505)
+ * and resynchronize the underlying sequence before retrying once.
+ */
+async function tryHealSequenceAndRetry(formattedQuery: string, errMsg: string): Promise<number | null> {
+  const isPkeySeqCollision =
+    (/"code"\s*:\s*"23505"/i.test(errMsg) || /duplicate key value violates unique constraint/i.test(errMsg)) &&
+    (/_pkey/i.test(errMsg) || /Key \(id\)=/i.test(errMsg));
+
+  if (!isPkeySeqCollision) return null;
+
+  const insertMatch = formattedQuery.match(/^\s*INSERT\s+INTO\s+(?:"?public"?\.)?"?([a-zA-Z0-9_]+)"?\s*\(([^)]+)\)/i);
+  if (!insertMatch) return null;
+
+  const tableName = insertMatch[1];
+  const cols = insertMatch[2].split(',').map(c => c.trim().replace(/^"|"$/g, '').toLowerCase());
+  if (cols.includes('id')) return null;
+
+  try {
+    const syncSql = `SELECT setval(COALESCE(pg_get_serial_sequence('${tableName}', 'id'), '${tableName}_id_seq')::regclass, COALESCE((SELECT MAX(id) FROM "${tableName}"), 0) + 1, false);`;
+    await resilientProTalkFetch(
+      {
+        database: PROTALK_DATABASE,
+        query: syncSql,
+        params: [],
+        safeMode: false
+      },
+      15000,
+      1
+    );
+
+    const retryRes = await resilientProTalkFetch(
+      {
+        database: PROTALK_DATABASE,
+        query: formattedQuery,
+        params: [],
+        safeMode: false
+      },
+      25000,
+      1
+    );
+
+    if (!retryRes.ok) {
+      return null;
+    }
+
+    const retryData: any = await retryRes.json().catch(() => ({ rowCount: 0 }));
+    if (retryData.error) {
+      return null;
+    }
+
+    console.warn(`[ProTalk DB Auto-Heal] Synchronized sequence for "${tableName}" after 23505 collision and retried INSERT cleanly.`);
+    return Number(retryData.rowCount || 0);
+  } catch {
+    return null;
   }
 }
 
@@ -191,12 +289,18 @@ export async function executeProTalkRun(
 
     if (!res.ok) {
       const errText = await res.text().catch(() => '');
-      throw new Error(`BD ProTalk run failed (HTTP ${res.status}): ${errText}`);
+      const errMsg = `BD ProTalk run failed (HTTP ${res.status}): ${errText}`;
+      const healedRowCount = await tryHealSequenceAndRetry(formattedQuery, errMsg);
+      if (healedRowCount !== null) return healedRowCount;
+      throw new Error(errMsg);
     }
 
     const data: any = await res.json().catch(() => ({ rowCount: 0 }));
     if (data.error) {
-      throw new Error(`BD ProTalk SQL Error: ${data.error}`);
+      const errMsg = `BD ProTalk SQL Error: ${data.error}`;
+      const healedRowCount = await tryHealSequenceAndRetry(formattedQuery, errMsg);
+      if (healedRowCount !== null) return healedRowCount;
+      throw new Error(errMsg);
     }
 
     return Number(data.rowCount || 0);

@@ -17,9 +17,9 @@ type Client = any;
 const STATUS_COLORS: Record<string, string> = {
   'Инфо': '#EAB308', 'Расчет': '#CA8A04', 'Договор': '#A855F7', 'Предоплата': '#9333EA',
   'Тариф': '#7E22CE', 'Подбор Эксперта': '#06B6D4', 'Эксперт': '#0891B2',
-  'В работе': '#3B82F6', 'Обслуживание': '#2563EB', 'Выполнено': '#22C55E',
-  'Отказ': '#EF4444', 'Заблокировано': '#B91C1C', 'Бот создан': '#10B981',
-  'Партнер': '#F59E0B', 'Не на связи': '#6B7280', 'Дубль': '#9CA3AF', 'Без напоминаний': '#D1D5DB',
+  'В работе': '#3B82F6', 'Обслуживание': '#2563EB', 'Выполнено': '#FBBF24',
+  'Отказ': '#78716C', 'Заблокировано': '#57534E', 'Бот создан': '#F59E0B',
+  'Партнер': '#D97706', 'Не на связи': '#6B7280', 'Дубль': '#9CA3AF', 'Без напоминаний': '#D1D5DB',
 };
 
 const FUNNEL_STAGES = ['Инфо', 'Расчет', 'Договор', 'Предоплата', 'Тариф', 'Подбор Эксперта', 'Эксперт', 'В работе', 'Обслуживание', 'Выполнено'];
@@ -94,12 +94,12 @@ const CRMDashboard: React.FC = () => {
       <main className="container mx-auto px-4 py-6 space-y-6">
         {/* KPI Cards */}
         <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4">
-          <Card><CardContent className="pt-4"><div className="flex items-center gap-2"><Users className="h-4 w-4 text-primary" /><span className="text-xs text-muted-foreground">Всего</span></div><div className="text-2xl font-bold mt-1">{stats?.total || 0}</div></CardContent></Card>
-          <Card><CardContent className="pt-4"><div className="flex items-center gap-2"><TrendingUp className="h-4 w-4 text-green-500" /><span className="text-xs text-muted-foreground">Выполнено</span></div><div className="text-2xl font-bold mt-1 text-green-500">{stats?.completed || 0}</div><div className="text-xs text-muted-foreground">{stats?.successRate}%</div></CardContent></Card>
-          <Card><CardContent className="pt-4"><div className="flex items-center gap-2"><Calendar className="h-4 w-4 text-blue-500" /><span className="text-xs text-muted-foreground">В работе</span></div><div className="text-2xl font-bold mt-1 text-blue-500">{stats?.inProgress || 0}</div></CardContent></Card>
-          <Card><CardContent className="pt-4"><div className="flex items-center gap-2"><TrendingUp className="h-4 w-4 text-red-500 rotate-180" /><span className="text-xs text-muted-foreground">Отказы</span></div><div className="text-2xl font-bold mt-1 text-red-500">{stats?.rejected || 0}</div><div className="text-xs text-muted-foreground">{stats?.rejectionRate}%</div></CardContent></Card>
-          <Card><CardContent className="pt-4"><div className="flex items-center gap-2"><Users className="h-4 w-4 text-cyan-500" /><span className="text-xs text-muted-foreground">Активные</span></div><div className="text-2xl font-bold mt-1 text-cyan-500">{stats?.active || 0}</div></CardContent></Card>
-          <Card><CardContent className="pt-4"><div className="flex items-center gap-2"><DollarSign className="h-4 w-4 text-primary" /><span className="text-xs text-muted-foreground">SAV сумма</span></div><div className="text-lg font-bold mt-1">{stats?.totalSavCost.toLocaleString('ru-RU')} ₽</div></CardContent></Card>
+          <Card><CardContent className="pt-4"><div className="flex items-center gap-2"><Users className="h-4 w-4 text-primary" /><span className="text-sm text-muted-foreground">Всего</span></div><div className="text-2xl font-bold mt-1">{stats?.total || 0}</div></CardContent></Card>
+          <Card><CardContent className="pt-4"><div className="flex items-center gap-2"><TrendingUp className="h-4 w-4 text-amber-500" /><span className="text-sm text-muted-foreground">Выполнено</span></div><div className="text-2xl font-bold mt-1 text-amber-500">{stats?.completed || 0}</div><div className="text-sm text-muted-foreground">{stats?.successRate}%</div></CardContent></Card>
+          <Card><CardContent className="pt-4"><div className="flex items-center gap-2"><Calendar className="h-4 w-4 text-blue-500" /><span className="text-sm text-muted-foreground">В работе</span></div><div className="text-2xl font-bold mt-1 text-blue-500">{stats?.inProgress || 0}</div></CardContent></Card>
+          <Card><CardContent className="pt-4"><div className="flex items-center gap-2"><TrendingUp className="h-4 w-4 text-white/80 rotate-180" /><span className="text-sm text-muted-foreground">Отказы</span></div><div className="text-2xl font-bold mt-1 text-white/80">{stats?.rejected || 0}</div><div className="text-sm text-muted-foreground">{stats?.rejectionRate}%</div></CardContent></Card>
+          <Card><CardContent className="pt-4"><div className="flex items-center gap-2"><Users className="h-4 w-4 text-cyan-500" /><span className="text-sm text-muted-foreground">Активные</span></div><div className="text-2xl font-bold mt-1 text-cyan-500">{stats?.active || 0}</div></CardContent></Card>
+          <Card><CardContent className="pt-4"><div className="flex items-center gap-2"><DollarSign className="h-4 w-4 text-primary" /><span className="text-sm text-muted-foreground">SAV сумма</span></div><div className="text-lg font-bold mt-1">{stats?.totalSavCost.toLocaleString('ru-RU')} ₽</div></CardContent></Card>
         </div>
 
         {/* Charts Row 1 */}

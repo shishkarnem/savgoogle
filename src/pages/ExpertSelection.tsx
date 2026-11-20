@@ -16,7 +16,16 @@ import { BusinessAuditModal, AuditSubmissionData } from '@/components/BusinessAu
 import ExpertCard from '@/components/ExpertCard';
 import ProcessingLoader from '@/components/ProcessingLoader';
 import ExpertSwipeInstructionsModal from '@/components/experts/ExpertSwipeInstructionsModal';
+import ExpertSwipeHintBar from '@/components/experts/ExpertSwipeHintBar';
 import { RealisticSmokeBackdrop } from '@/components/RealisticSmokeBackdrop';
+import PageSeo, { buildBreadcrumbJsonLd } from '@/components/common/PageSeo';
+import {
+  formatExpertPseudonym,
+  normalizeAssetUrl,
+  buildExpertNotificationBody,
+  buildExpertAuditInitialData,
+  ensureExpertSelectionPdf
+} from '@/utils/expertUtils';
 
 interface SwipeHistoryItem {
   expert: Expert;
@@ -28,29 +37,13 @@ interface LocationState {
   updatedHistory?: SwipeHistoryItem[];
   fromAISeller?: boolean;
   selectedPlan?: string;
+  selectedPlanDetails?: any;
   skipAutoMatch?: boolean;
   fromMarketplace?: boolean;
   product?: any;
+  auditData?: AuditSubmissionData;
 }
 
-interface AISellerData {
-  businessType?: string;
-  classificationResult?: string;
-  selectedPlan?: string;
-  presentationText?: string;
-}
-
-interface CalculatorData {
-  fullName?: string;
-  company?: string;
-  product?: string;
-  city?: string;
-  department?: string;
-  employeeCount?: string;
-  averageSalary?: string;
-  functionality?: string;
-  maintenance?: string;
-}
 
 const ExpertSelection: React.FC = () => {
   const navigate = useNavigate();
@@ -120,7 +113,7 @@ const ExpertSelection: React.FC = () => {
     }
   }, [state?.product]);
   
-  // Motion values for smooth swipe
+  // Motion values for smooth swipe & live drag direction hints
   const x = useMotionValue(0);
   const y = useMotionValue(0);
   const rotate = useTransform(x, [-200, 0, 200], [-15, 0, 15]);
@@ -129,6 +122,9 @@ const ExpertSelection: React.FC = () => {
     [-200, -100, 0, 100, 200],
     [0.5, 1, 1, 1, 0.5]
   );
+  const rightStampOpacity = useTransform(x, [20, 100], [0, 1]);
+  const leftStampOpacity = useTransform(x, [-100, -20], [1, 0]);
+  const downStampOpacity = useTransform(y, [25, 100], [0, 1]);
 
   useEffect(() => {
     fetchExperts();
@@ -193,11 +189,14 @@ const ExpertSelection: React.FC = () => {
         .eq('status', 'active');
       
       if (!error && data) {
-        // Strict filter: only verified experts with photo, spheres and not bogus registrations
-        const valid = (data as any[]).filter(
-          (e: any) => e.pseudonym && e.photo_url && e.spheres && !String(e.id).startsWith('exp_')
+        const normalized = (data as any[]).map(e => ({
+          ...e,
+          photo_url: normalizeAssetUrl(e.photo_url) || e.photo_url,
+        }));
+        const valid = normalized.filter(
+          (e: any) => e.pseudonym && e.photo_url && e.spheres
         );
-        const resolved = valid.length > 0 ? valid : (data as any[]);
+        const resolved = valid.length > 0 ? valid : normalized;
         setAllExperts(resolved);
       }
     } catch (err) {
@@ -292,65 +291,45 @@ const ExpertSelection: React.FC = () => {
     return false;
   }, [telegramProfile]);
 
+  const ensurePdfForExpertSelection = useCallback((modalCtx?: {
+    companyName?: string;
+    fullName?: string;
+    contactValue?: string;
+    contactMethod?: string;
+    additionalNote?: string;
+  }) => {
+    return ensureExpertSelectionPdf({
+      telegramId: telegramProfile?.telegram_id,
+      marketplaceProduct,
+      selectedPlanDetails: state?.selectedPlanDetails,
+      selectedPlan: state?.selectedPlan,
+      fromAISeller,
+      modalCtx,
+    });
+  }, [telegramProfile?.telegram_id, marketplaceProduct, state?.selectedPlanDetails, state?.selectedPlan, fromAISeller]);
+
   // Send notification when expert is selected
   const sendExpertNotification = useCallback(async (expert: Expert, customAuditInfo?: any) => {
-    const storedBizInfo = sessionStorage.getItem('sav-business-info');
-    const bizInfoParsed = storedBizInfo ? JSON.parse(storedBizInfo) : null;
-    const aiSellerData: AISellerData = {
-      businessType: bizInfoParsed ? `${bizInfoParsed.segment} / ${bizInfoParsed.category} / ${bizInfoParsed.sphere}` : undefined,
-      classificationResult: bizInfoParsed?.description || undefined,
-      selectedPlan: sessionStorage.getItem('sav-selected-plan') || state?.selectedPlan || undefined,
-      presentationText: sessionStorage.getItem('sav-presentation-text') || undefined,
+    const ensuredPdf = await ensurePdfForExpertSelection();
+    const baseBody = buildExpertNotificationBody({
+      expert,
+      telegramProfile,
+      stateSelectedPlan: state?.selectedPlan,
+      stateSelectedPlanDetails: state?.selectedPlanDetails,
+      fromAISeller,
+      marketplaceProduct,
+      customAuditInfo,
+    });
+    const body = {
+      ...baseBody,
+      pdfUrl: baseBody.pdfUrl || ensuredPdf?.pdfUrl,
+      pdfId: baseBody.pdfId || ensuredPdf?.pdfId,
+      directCloudUrl: baseBody.directCloudUrl || ensuredPdf?.directCloudUrl,
+      pdfFilename: baseBody.pdfFilename || ensuredPdf?.pdfFilename,
     };
-    
-    const calculatorDataStr = sessionStorage.getItem('sav-calculator-data');
-    const calculatorData: CalculatorData = calculatorDataStr ? JSON.parse(calculatorDataStr) : {};
-
-    let auditData = customAuditInfo || null;
-    if (!auditData) {
-      try {
-        const storedAudit = localStorage.getItem('sav_audit_submission') || sessionStorage.getItem('sav_audit_submission');
-        if (storedAudit) auditData = JSON.parse(storedAudit);
-      } catch {}
-    }
-
-    let actionsHistory: any[] = [];
-    try {
-      const storedHist = localStorage.getItem('sav_actions_history_ai_seller') || localStorage.getItem('sav_actions_history_calculator');
-      if (storedHist) actionsHistory = JSON.parse(storedHist);
-    } catch {}
-    
-    const userUid = localStorage.getItem('sav_user_uid') || undefined;
 
     try {
-      const response = await protalkDb.functions.invoke('sav-notify-expert-selection', {
-        body: {
-          expert: {
-            id: expert.id,
-            greeting: expert.greeting,
-            pseudonym: expert.pseudonym,
-            spheres: expert.spheres,
-            telegram: expert.telegram,
-          },
-          clientInfo: {
-            telegramId: telegramProfile?.telegram_id ? String(telegramProfile.telegram_id) : (userUid ? String(userUid) : null),
-            telegramUsername: telegramProfile?.username || (auditData?.telegram ? auditData.telegram.replace('@', '') : null),
-            fullName: [telegramProfile?.first_name, telegramProfile?.last_name].filter(Boolean).join(' ') || auditData?.fullName || null,
-            firstName: telegramProfile?.first_name || null,
-            lastName: telegramProfile?.last_name || null,
-            phone: auditData?.phone || auditData?.contact || null,
-          },
-          auditInfo: auditData || undefined,
-          marketplaceProduct: marketplaceProduct || undefined,
-          aiSellerInfo: fromAISeller ? aiSellerData : undefined,
-          calculatorInfo: calculatorData.company ? calculatorData : undefined,
-          businessInfo: bizInfoParsed || undefined,
-          actionsHistory,
-          userUid,
-          source: marketplaceProduct ? 'marketplace_product' : (fromAISeller ? 'ai-seller' : 'calculator'),
-        },
-      });
-      
+      const response = await protalkDb.functions.invoke('sav-notify-expert-selection', { body });
       if (response.error) {
         console.error('Error sending notification:', response.error);
       } else {
@@ -363,7 +342,7 @@ const ExpertSelection: React.FC = () => {
     } catch (error) {
       console.error('Error sending notification:', error);
     }
-  }, [telegramProfile, fromAISeller, state?.selectedPlan, toast, marketplaceProduct]);
+  }, [telegramProfile, fromAISeller, state?.selectedPlan, state?.selectedPlanDetails, toast, marketplaceProduct, ensurePdfForExpertSelection]);
 
   const handleSwipe = useCallback((direction: SwipeDirection) => {
     if (currentIndex >= experts.length) return;
@@ -421,7 +400,20 @@ const ExpertSelection: React.FC = () => {
     } catch {}
 
     if (pendingExpertForAudit) {
-      await sendExpertNotification(pendingExpertForAudit, auditData);
+      const expertName = formatExpertPseudonym(pendingExpertForAudit);
+      try {
+        sessionStorage.setItem('sav-selected-expert', JSON.stringify({
+          id: pendingExpertForAudit.id,
+          name: expertName,
+          greeting: pendingExpertForAudit.greeting,
+          pseudonym: pendingExpertForAudit.pseudonym,
+          spheres: pendingExpertForAudit.spheres,
+        }));
+      } catch {}
+      toast({
+        title: 'Эксперт выбран',
+        description: `${expertName} назначен куратором и получил вашу заявку.`,
+      });
       setPendingExpertForAudit(null);
       setShowAuditModal(true);
     }
@@ -445,9 +437,41 @@ const ExpertSelection: React.FC = () => {
     }
   }, [handleSwipe, x, y]);
 
-  const handleTapZone = useCallback((direction: SwipeDirection) => {
-    handleSwipe(direction);
-  }, [handleSwipe]);
+  const undoLastSwipe = useCallback(() => {
+    if (swipeHistory.length > 0) {
+      const last = swipeHistory[swipeHistory.length - 1];
+      setSwipeHistory(prev => prev.slice(0, -1));
+      setSelectedExperts(prev => prev.filter(e => e.id !== last.expert.id));
+      setCurrentIndex(prev => Math.max(0, prev - 1));
+      toast({
+        title: 'Возврат',
+        description: `Возвращен эксперт ${last.expert.greeting ? `${last.expert.greeting} ` : ''}${last.expert.pseudonym || ''}`,
+      });
+    } else if (currentIndex > 0) {
+      setCurrentIndex(prev => Math.max(0, prev - 1));
+    }
+  }, [swipeHistory, currentIndex, toast]);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (showInstructions || showAIMatcher || showAuditModal || showBusinessAuditModal) return;
+      if (currentIndex >= experts.length) return;
+      const tag = (e.target as HTMLElement | null)?.tagName?.toLowerCase();
+      if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+      if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        handleSwipe('right');
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        handleSwipe('left');
+      } else if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        handleSwipe('down');
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [handleSwipe, showInstructions, showAIMatcher, showAuditModal, showBusinessAuditModal, currentIndex, experts.length]);
 
   const resetSwipes = () => {
     setCurrentIndex(0);
@@ -498,11 +522,11 @@ const ExpertSelection: React.FC = () => {
 
   const handleConfirmSelection = async () => {
     if (selectedExperts.length === 0) return;
-    
+
     setIsSubmitting(true);
     const selectedExpert = selectedExperts[0];
     const expertName = `${selectedExpert.greeting ? `${selectedExpert.greeting} ` : ''}${selectedExpert.pseudonym || ''}`.trim();
-    
+
     sessionStorage.setItem('sav-selected-expert', JSON.stringify({
       id: selectedExpert.id,
       name: expertName,
@@ -510,73 +534,44 @@ const ExpertSelection: React.FC = () => {
       pseudonym: selectedExpert.pseudonym,
       spheres: selectedExpert.spheres,
     }));
-    
-    const storedBizInfo2 = sessionStorage.getItem('sav-business-info');
-    const bizInfoParsed2 = storedBizInfo2 ? JSON.parse(storedBizInfo2) : null;
-    const aiSellerData: AISellerData = {
-      businessType: bizInfoParsed2 ? `${bizInfoParsed2.segment} / ${bizInfoParsed2.category} / ${bizInfoParsed2.sphere}` : undefined,
-      classificationResult: bizInfoParsed2?.description || undefined,
-      selectedPlan: sessionStorage.getItem('sav-selected-plan') || state?.selectedPlan || undefined,
-      presentationText: sessionStorage.getItem('sav-presentation-text') || undefined,
+
+    const ensuredPdf = await ensurePdfForExpertSelection();
+    const baseBody = buildExpertNotificationBody({
+      expert: selectedExpert,
+      telegramProfile,
+      stateSelectedPlan: state?.selectedPlan,
+      stateSelectedPlanDetails: state?.selectedPlanDetails,
+      fromAISeller,
+      marketplaceProduct,
+    });
+    const body = {
+      ...baseBody,
+      pdfUrl: baseBody.pdfUrl || ensuredPdf?.pdfUrl,
+      pdfId: baseBody.pdfId || ensuredPdf?.pdfId,
+      directCloudUrl: baseBody.directCloudUrl || ensuredPdf?.directCloudUrl,
+      pdfFilename: baseBody.pdfFilename || ensuredPdf?.pdfFilename,
     };
-    
-    const calculatorDataStr = sessionStorage.getItem('sav-calculator-data');
-    const calculatorData: CalculatorData = calculatorDataStr ? JSON.parse(calculatorDataStr) : {};
-    
-    let actionsHistory: any[] = [];
-    try {
-      const storedHist = localStorage.getItem('sav_actions_history_ai_seller') || localStorage.getItem('sav_actions_history_calculator');
-      if (storedHist) actionsHistory = JSON.parse(storedHist);
-    } catch {}
-    
-    const userUid = localStorage.getItem('sav_user_uid') || undefined;
 
     try {
-      const response = await protalkDb.functions.invoke('sav-notify-expert-selection', {
-        body: {
-          expert: {
-            id: selectedExpert.id,
-            greeting: selectedExpert.greeting,
-            pseudonym: selectedExpert.pseudonym,
-            spheres: selectedExpert.spheres,
-            telegram: selectedExpert.telegram,
-          },
-          clientInfo: {
-            telegramId: telegramProfile?.telegram_id ? String(telegramProfile.telegram_id) : (userUid ? String(userUid) : null),
-            telegramUsername: telegramProfile?.username || null,
-            fullName: [telegramProfile?.first_name, telegramProfile?.last_name].filter(Boolean).join(' ') || null,
-            firstName: telegramProfile?.first_name || null,
-            lastName: telegramProfile?.last_name || null,
-          },
-          aiSellerInfo: fromAISeller ? aiSellerData : undefined,
-          calculatorInfo: calculatorData.company ? calculatorData : undefined,
-          businessInfo: bizInfoParsed2 || undefined,
-          marketplaceProduct: marketplaceProduct || undefined,
-          actionsHistory,
-          userUid,
-          source: marketplaceProduct ? 'marketplace_product' : (fromAISeller ? 'ai-seller' : 'calculator'),
-        },
-      });
-      
+      const response = await protalkDb.functions.invoke('sav-notify-expert-selection', { body });
       if (response.error) {
         console.error('Error sending notification:', response.error);
         toast({
           title: 'Ошибка отправки',
           description: 'Не удалось отправить уведомление эксперту',
-          variant: 'destructive',
         });
       } else {
         toast({
           title: 'Эксперт выбран',
           description: `${expertName} получит уведомление о вашем запросе`,
         });
-        
+
         sessionStorage.removeItem('sav-business-type');
         sessionStorage.removeItem('sav-classification-result');
         sessionStorage.removeItem('sav-selected-plan');
         sessionStorage.removeItem('sav-presentation-text');
         sessionStorage.removeItem('sav-calculator-data');
-        
+
         navigate('/');
       }
     } catch (error) {
@@ -584,7 +579,6 @@ const ExpertSelection: React.FC = () => {
       toast({
         title: 'Ошибка',
         description: 'Произошла ошибка при отправке',
-        variant: 'destructive',
       });
     } finally {
       setIsSubmitting(false);
@@ -599,27 +593,35 @@ const ExpertSelection: React.FC = () => {
     : (currentIndex > 0 ? experts[currentIndex - 1] : null);
   const nextExpert = currentIndex + 1 < experts.length ? experts[currentIndex + 1] : null;
 
-  const undoLastSwipe = () => {
-    if (swipeHistory.length > 0) {
-      const last = swipeHistory[swipeHistory.length - 1];
-      setSwipeHistory(prev => prev.slice(0, -1));
-      setSelectedExperts(prev => prev.filter(e => e.id !== last.expert.id));
-      setCurrentIndex(prev => Math.max(0, prev - 1));
-      toast({
-        title: 'Возврат',
-        description: `Возвращен эксперт ${last.expert.greeting ? `${last.expert.greeting} ` : ''}${last.expert.pseudonym || ''}`,
-      });
-    } else if (currentIndex > 0) {
-      setCurrentIndex(prev => Math.max(0, prev - 1));
-    }
-  };
-
   if (loading) {
     return <ProcessingLoader />;
   }
 
+  const expertsJsonLd = [
+    {
+      '@type': 'ItemList',
+      name: 'Реестр сертифицированных экспертов SAV AI',
+      itemListElement: allExperts.slice(0, 20).map((e, idx) => ({
+        '@type': 'ListItem',
+        position: idx + 1,
+        name: `${e.greeting ? `${e.greeting} ` : ''}${e.pseudonym || 'Эксперт SAV AI'}`
+      }))
+    },
+    buildBreadcrumbJsonLd([
+      { name: 'Главная', path: '/' },
+      { name: 'Эксперты SAV AI', path: '/experts' }
+    ])
+  ];
+
   return (
     <div className="min-h-screen flex flex-col items-center relative overflow-x-hidden">
+      <PageSeo
+        title="Реестр сертифицированных экспертов и архитекторов ИИ — SAV AI"
+        description="Выберите персонального архитектора ИИ и куратора внедрения для автоматизации вашего бизнеса под ключ."
+        keywords="эксперты SAV AI, архитектор ИИ, интегратор чат-ботов, аудит автоматизации"
+        canonicalPath="/experts"
+        jsonLd={expertsJsonLd}
+      />
       <Header onLogoClick={() => navigate('/')} />
 
       <main className="w-full flex-1 flex flex-col items-center p-4 md:p-8 max-w-7xl mx-auto">
@@ -647,23 +649,15 @@ const ExpertSelection: React.FC = () => {
             setShowBusinessAuditModal(false);
             setPendingExpertForAudit(null);
           }}
-          initialData={
-            pendingExpertForAudit
-              ? {
-                  expertId: pendingExpertForAudit.id,
-                  expertName: `${pendingExpertForAudit.greeting ? `${pendingExpertForAudit.greeting} ` : ''}${pendingExpertForAudit.pseudonym || ''}`.trim(),
-                  expertTelegram: pendingExpertForAudit.telegram || '',
-                  source: marketplaceProduct ? 'marketplace_product_audit' : (state?.fromAISeller ? 'ai_seller_expert_selection' : 'expert_selection'),
-                  tariffPackage: marketplaceProduct?.selectedTariff || state?.selectedPlan || undefined,
-                  tariffName: marketplaceProduct?.productName || (state?.selectedPlan ? `Тариф «${state.selectedPlan}»` : undefined),
-                  tariffDescription: marketplaceProduct?.shortDescription || undefined,
-                  price: marketplaceProduct?.price || undefined,
-                  paymentType: marketplaceProduct?.paymentModel || undefined,
-                  imageUrl: marketplaceProduct?.productImage || undefined,
-                  customNotes: marketplaceProduct?.customNotes || undefined,
-                }
-              : undefined
-          }
+          ensurePdf={ensurePdfForExpertSelection}
+          initialData={buildExpertAuditInitialData({
+            expert: pendingExpertForAudit,
+            stateSelectedPlan: state?.selectedPlan,
+            stateSelectedPlanDetails: state?.selectedPlanDetails,
+            stateAuditData: state?.auditData,
+            fromAISeller: Boolean(fromAISeller),
+            marketplaceProduct,
+          })}
           onAuditSubmitted={handleBusinessAuditSubmit}
         />
 
@@ -690,7 +684,7 @@ const ExpertSelection: React.FC = () => {
         )}
 
         {/* Sub-Header bar */}
-        <header className="w-full max-w-xl md:max-w-4xl lg:max-w-5xl xl:max-w-6xl flex justify-between items-center mb-6">
+        <header className="w-full max-w-xl md:max-w-4xl lg:max-w-5xl xl:max-w-6xl flex flex-wrap justify-between items-center gap-3 mb-5">
           <button 
             onClick={() => {
               if (state?.fromAISeller) {
@@ -725,7 +719,7 @@ const ExpertSelection: React.FC = () => {
             >
               <History size={18} className="text-amber-200" />
               {swipeHistory.length > 0 && (
-                <span className="absolute -top-1 -right-1 w-4 h-4 bg-amber-400 text-stone-950 font-bold text-xs rounded-full flex items-center justify-center">
+                <span className="absolute -top-1 -right-1 w-4 h-4 bg-amber-400 text-stone-950 font-bold text-sm rounded-full flex items-center justify-center">
                   {swipeHistory.length}
                 </span>
               )}
@@ -838,99 +832,103 @@ const ExpertSelection: React.FC = () => {
               </div>
             </motion.div>
           ) : currentExpert && (
-            <div className="relative w-full flex items-start justify-center min-h-[580px] lg:min-h-[640px]">
-              {/* Left 3D Carousel Card (Previous) */}
-              {previousExpert && (
-                <div 
-                  onClick={undoLastSwipe}
-                  className="hidden md:flex absolute -left-8 lg:-left-20 xl:-left-28 top-2 lg:top-3 w-[45%] lg:w-[48%] h-[82%] max-h-[580px] [transform:perspective(1200px)_rotateY(20deg)_scale(0.88)] [transform-origin:top_right] opacity-40 hover:opacity-80 transition-all duration-300 z-0 cursor-pointer pointer-events-auto select-none items-start"
-                  title="Предыдущий эксперт (кликните, чтобы вернуть)"
-                >
-                  <div className="w-full h-full relative p-3.5 bg-black/75 backdrop-blur-md rounded-3xl overflow-hidden border border-white/20 shadow-2xl flex flex-col justify-start">
-                    <div className="absolute inset-0 bg-gradient-to-r from-black/85 via-black/40 to-transparent pointer-events-none z-20" />
-                    <ExpertCard expert={previousExpert} compact={true} />
+            <div className="w-full flex flex-col items-center">
+              <ExpertSwipeHintBar
+                onSwipe={handleSwipe}
+                onShowInstructions={() => setShowInstructions(true)}
+              />
+
+              <div className="relative w-full flex items-start justify-center min-h-[580px] lg:min-h-[640px]">
+                {/* Left 3D Carousel Card (Previous) */}
+                {previousExpert && (
+                  <div 
+                    onClick={undoLastSwipe}
+                    className="hidden md:flex absolute -left-8 lg:-left-20 xl:-left-28 top-2 lg:top-3 w-[45%] lg:w-[48%] h-[82%] max-h-[580px] [transform:perspective(1200px)_rotateY(20deg)_scale(0.88)] [transform-origin:top_right] opacity-40 hover:opacity-80 transition-all duration-300 z-0 cursor-pointer pointer-events-auto select-none items-start"
+                    title="Предыдущий эксперт (кликните, чтобы вернуть)"
+                  >
+                    <div className="w-full h-full relative p-3.5 bg-black/75 backdrop-blur-md rounded-3xl overflow-hidden border border-white/20 shadow-2xl flex flex-col justify-start">
+                      <div className="absolute inset-0 bg-gradient-to-r from-black/85 via-black/40 to-transparent pointer-events-none z-20" />
+                      <ExpertCard expert={previousExpert} compact={true} />
+                    </div>
                   </div>
-                </div>
-              )}
+                )}
 
-              {/* Right 3D Carousel Card (Next) */}
-              {nextExpert && (
-                <div 
-                  onClick={() => handleSwipe('down')}
-                  className="hidden md:flex absolute -right-8 lg:-right-20 xl:-right-28 top-2 lg:top-3 w-[45%] lg:w-[48%] h-[82%] max-h-[580px] [transform:perspective(1200px)_rotateY(-20deg)_scale(0.88)] [transform-origin:top_left] opacity-40 hover:opacity-80 transition-all duration-300 z-0 cursor-pointer pointer-events-auto select-none items-start"
-                  title="Следующий эксперт"
-                >
-                  <div className="w-full h-full relative p-3.5 bg-black/75 backdrop-blur-md rounded-3xl overflow-hidden border border-white/20 shadow-2xl flex flex-col justify-start">
-                    <div className="absolute inset-0 bg-gradient-to-l from-black/85 via-black/40 to-transparent pointer-events-none z-20" />
-                    <ExpertCard expert={nextExpert} compact={true} />
+                {/* Right 3D Carousel Card (Next) */}
+                {nextExpert && (
+                  <div 
+                    onClick={() => handleSwipe('down')}
+                    className="hidden md:flex absolute -right-8 lg:-right-20 xl:-right-28 top-2 lg:top-3 w-[45%] lg:w-[48%] h-[82%] max-h-[580px] [transform:perspective(1200px)_rotateY(-20deg)_scale(0.88)] [transform-origin:top_left] opacity-40 hover:opacity-80 transition-all duration-300 z-0 cursor-pointer pointer-events-auto select-none items-start"
+                    title="Следующий эксперт"
+                  >
+                    <div className="w-full h-full relative p-3.5 bg-black/75 backdrop-blur-md rounded-3xl overflow-hidden border border-white/20 shadow-2xl flex flex-col justify-start">
+                      <div className="absolute inset-0 bg-gradient-to-l from-black/85 via-black/40 to-transparent pointer-events-none z-20" />
+                      <ExpertCard expert={nextExpert} compact={true} />
+                    </div>
                   </div>
-                </div>
-              )}
+                )}
 
-              {/* Main Card - entire card is draggable */}
-              <motion.div
-                key={currentExpert.id}
-                drag
-                dragConstraints={{ left: 0, right: 0, top: 0, bottom: 0 }}
-                dragElastic={0.9}
-                onDragEnd={handleDragEnd}
-                style={{ x, y, rotate, opacity }}
-                initial={{ scale: 0.95, opacity: 0 }}
-                animate={
-                  swipeAnimation === 'right' ? { x: 400, opacity: 0, rotate: 15, scale: 0.9 } :
-                  swipeAnimation === 'left' ? { x: -400, opacity: 0, rotate: -15, scale: 0.9 } :
-                  swipeAnimation === 'down' ? { y: 400, opacity: 0, scale: 0.9 } :
-                  { x: 0, y: 0, rotate: 0, scale: 1, opacity: 1 }
-                }
-                transition={{ 
-                  type: 'spring', 
-                  damping: 25, 
-                  stiffness: 300,
-                  mass: 0.5
-                }}
-                className="w-full max-w-xl md:max-w-2xl lg:max-w-3xl xl:max-w-4xl mx-auto cursor-grab active:cursor-grabbing relative z-10 touch-none will-change-transform select-none"
-                whileDrag={{ scale: 1.02 }}
-              >
-                {/* Tap zones inside card */}
-                <div className="absolute inset-0 z-30 pointer-events-none rounded-2xl overflow-hidden">
-                  {/* Left tap zone */}
-                  <button
-                    onClick={() => handleTapZone('left')}
-                    onPointerDown={e => e.stopPropagation()}
-                    className="absolute left-0 top-0 w-1/4 h-4/5 pointer-events-auto active:bg-white/10 transition-colors cursor-pointer"
-                    aria-label="Отказаться"
-                  />
-                  {/* Right tap zone */}
-                  <button
-                    onClick={() => handleTapZone('right')}
-                    onPointerDown={e => e.stopPropagation()}
-                    className="absolute right-0 top-0 w-1/4 h-4/5 pointer-events-auto active:bg-white/10 transition-colors cursor-pointer"
-                    aria-label="Выбрать"
-                  />
-                  {/* Bottom tap zone */}
-                  <button
-                    onClick={() => handleTapZone('down')}
-                    onPointerDown={e => e.stopPropagation()}
-                    className="absolute bottom-0 left-1/4 w-1/2 h-1/5 pointer-events-auto active:bg-white/10 transition-colors cursor-pointer"
-                    aria-label="Пропустить"
-                  />
-                </div>
-                
-                <ExpertCard 
-                  expert={currentExpert} 
-                  compact={false}
-                />
+                {/* Main Card - draggable with live swipe stamps & visible Select/Skip/Later buttons */}
+                <motion.div
+                  key={currentExpert.id}
+                  drag
+                  dragConstraints={{ left: 0, right: 0, top: 0, bottom: 0 }}
+                  dragElastic={0.9}
+                  onDragEnd={handleDragEnd}
+                  style={{ x, y, rotate, opacity }}
+                  initial={{ scale: 0.95, opacity: 0 }}
+                  animate={
+                    swipeAnimation === 'right' ? { x: 400, opacity: 0, rotate: 15, scale: 0.9 } :
+                    swipeAnimation === 'left' ? { x: -400, opacity: 0, rotate: -15, scale: 0.9 } :
+                    swipeAnimation === 'down' ? { y: 400, opacity: 0, scale: 0.9 } :
+                    { x: 0, y: 0, rotate: 0, scale: 1, opacity: 1 }
+                  }
+                  transition={{ 
+                    type: 'spring', 
+                    damping: 25, 
+                    stiffness: 300,
+                    mass: 0.5
+                  }}
+                  className="w-full max-w-xl md:max-w-2xl lg:max-w-3xl xl:max-w-4xl mx-auto cursor-grab active:cursor-grabbing relative z-10 touch-pan-y will-change-transform select-none"
+                  whileDrag={{ scale: 1.02 }}
+                >
+                  {/* Live Drag Feedback Stamps */}
+                  <motion.div
+                    style={{ opacity: rightStampOpacity }}
+                    className="pointer-events-none absolute top-5 left-5 z-50 px-4 py-2 rounded-2xl bg-black/75 backdrop-blur-xl border border-amber-300/75 text-amber-200 font-bold text-base shadow-[0_8px_24px_rgba(0,0,0,0.6)]"
+                  >
+                    Выбрать эксперта →
+                  </motion.div>
+                  <motion.div
+                    style={{ opacity: leftStampOpacity }}
+                    className="pointer-events-none absolute top-5 right-5 z-50 px-4 py-2 rounded-2xl bg-black/75 backdrop-blur-xl border border-white/50 text-white font-bold text-base shadow-[0_8px_24px_rgba(0,0,0,0.6)]"
+                  >
+                    ← Пропустить
+                  </motion.div>
+                  <motion.div
+                    style={{ opacity: downStampOpacity }}
+                    className="pointer-events-none absolute top-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-2xl bg-black/75 backdrop-blur-xl border border-amber-300/50 text-amber-100 font-semibold text-base shadow-[0_8px_24px_rgba(0,0,0,0.6)]"
+                  >
+                    ↓ Отложить на потом
+                  </motion.div>
 
-                {/* Card Counter - shows viewed/total from allExperts */}
-                <div className="mt-4 pt-3 border-t border-white/15 flex justify-between items-center relative z-40">
-                  <span className="text-sm text-white/70">
-                    Просмотрено: {swipeHistory.length} / {totalExperts}
-                  </span>
-                  <span className="text-sm text-white/70">
-                    Осталось: {experts.length - currentIndex}
-                  </span>
-                </div>
-              </motion.div>
+                  <ExpertCard 
+                    expert={currentExpert} 
+                    compact={false}
+                    showActions={true}
+                    onAction={handleSwipe}
+                  />
+
+                  {/* Card Counter & Keyboard Hint */}
+                  <div className="mt-4 pt-3 border-t border-white/15 flex flex-wrap justify-between items-center gap-2 relative z-40">
+                    <span className="text-sm text-white/75">
+                      Просмотрено: {swipeHistory.length} / {totalExperts}
+                    </span>
+                    <span className="text-sm text-white/75">
+                      Осталось: {experts.length - currentIndex}
+                    </span>
+                  </div>
+                </motion.div>
+              </div>
             </div>
           )}
         </div>

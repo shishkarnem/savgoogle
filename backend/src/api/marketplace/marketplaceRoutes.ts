@@ -1,5 +1,6 @@
 import { Router, Request, Response } from 'express';
-import { executeQuery, executeRun, saveDb, query, runSql } from '../../db/database';
+import { query, runSql, getAll } from '../../db/database';
+import { requireAdminAuth } from '../../utils/adminAuth';
 import { safeParseJson, fetchUrlText, sanitizeTabString, parseCsvRows, CYR_TO_LAT } from './marketplaceUtils';
 
 const router = Router();
@@ -256,7 +257,7 @@ router.get('/categories', async (req: Request, res: Response) => {
 });
 
 // 4. Save/Sync Parsed Products to BD ProTalk DB
-router.post('/sync-products', (req: Request, res: Response) => {
+router.post('/sync-products', requireAdminAuth, async (req: Request, res: Response) => {
   try {
     const { products, replace } = req.body;
     if (!Array.isArray(products)) {
@@ -264,11 +265,11 @@ router.post('/sync-products', (req: Request, res: Response) => {
     }
 
     if (replace) {
-      executeRun(`DELETE FROM marketplace_products`);
+      await runSql(`DELETE FROM marketplace_products`);
     }
 
     for (const p of products) {
-      executeRun(`
+      await runSql(`
         INSERT INTO marketplace_products (
           id, tilda_uid, sku, brand, name, category, niche,
           short_description, full_description, text_html, modifications_text,
@@ -341,7 +342,6 @@ router.post('/sync-products', (req: Request, res: Response) => {
       ]);
     }
 
-    saveDb();
     res.json({ success: true, message: `Успешно синхронизировано ${products.length} товаров в базу данных BD ProTalk.` });
   } catch (err: any) {
     console.error('Error syncing products:', err);
@@ -350,13 +350,12 @@ router.post('/sync-products', (req: Request, res: Response) => {
 });
 
 // 4.1 Bulk Delete Products from Marketplace Database
-router.post('/bulk-delete', (req: Request, res: Response) => {
+router.post(['/bulk-delete', '/products/bulk-delete'], requireAdminAuth, async (req: Request, res: Response) => {
   try {
-    const { ids, all } = req.body;
+    const { ids, all } = req.body || {};
 
     if (all) {
-      executeRun(`DELETE FROM marketplace_products`);
-      saveDb();
+      await runSql(`DELETE FROM marketplace_products`);
       return res.json({ success: true, message: 'Все товары успешно удалены из каталога маркетплейса' });
     }
 
@@ -365,10 +364,9 @@ router.post('/bulk-delete', (req: Request, res: Response) => {
     }
 
     for (const id of ids) {
-      executeRun(`DELETE FROM marketplace_products WHERE id = ? OR tilda_uid = ?`, [id, id]);
+      await runSql(`DELETE FROM marketplace_products WHERE id = ? OR tilda_uid = ?`, [id, id]);
     }
 
-    saveDb();
     res.json({ success: true, message: `Успешно удалено ${ids.length} товаров из базы данных` });
   } catch (err: any) {
     console.error('Error in bulk delete:', err);
@@ -376,15 +374,26 @@ router.post('/bulk-delete', (req: Request, res: Response) => {
   }
 });
 
+// 4.1b Clear All Products from Marketplace Database
+router.post(['/clear-all', '/products/clear-all'], requireAdminAuth, async (_req: Request, res: Response) => {
+  try {
+    await runSql(`DELETE FROM marketplace_products`);
+    res.json({ success: true, message: 'Весь каталог товаров очищен в BD ProTalk' });
+  } catch (err: any) {
+    console.error('Error clearing marketplace products:', err);
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
 // 4.2 Reset Marketplace to Default Initial Items
-router.post('/reset-default', (req: Request, res: Response) => {
+router.post('/reset-default', requireAdminAuth, async (req: Request, res: Response) => {
   try {
     const { products } = req.body;
 
-    executeRun(`DELETE FROM marketplace_products`);
+    await runSql(`DELETE FROM marketplace_products`);
 
     // Reset default categories
-    executeRun(`DELETE FROM marketplace_categories`);
+    await runSql(`DELETE FROM marketplace_categories`);
     const defaultCategories = [
       { id: 'cat_trade', name: 'SAV Торговля', description: 'ИИ-боты и консультанты для ритейла и интернет-магазинов', icon: 'ShoppingBag', sort_order: 1 },
       { id: 'cat_services', name: 'SAV Услуги', description: 'Интеллектуальные помощники для сферы услуг и записи клиентов', icon: 'Briefcase', sort_order: 2 },
@@ -394,7 +403,7 @@ router.post('/reset-default', (req: Request, res: Response) => {
     ];
 
     for (const c of defaultCategories) {
-      executeRun(`
+      await runSql(`
         INSERT INTO marketplace_categories (id, name, description, icon, sort_order)
         VALUES (?, ?, ?, ?, ?)
       `, [c.id, c.name, c.description, c.icon, c.sort_order]);
@@ -402,7 +411,7 @@ router.post('/reset-default', (req: Request, res: Response) => {
 
     if (Array.isArray(products) && products.length > 0) {
       for (const p of products) {
-        executeRun(`
+        await runSql(`
           INSERT INTO marketplace_products (
             id, tilda_uid, sku, brand, name, category, niche,
             short_description, full_description, text_html, modifications_text,
@@ -445,7 +454,6 @@ router.post('/reset-default', (req: Request, res: Response) => {
       }
     }
 
-    saveDb();
     res.json({ success: true, message: 'Каталог маркетплейса успешно возвращен к базовым настройкам и зафиксирован в BD ProTalk' });
   } catch (err: any) {
     console.error('Error resetting marketplace:', err);
@@ -454,7 +462,7 @@ router.post('/reset-default', (req: Request, res: Response) => {
 });
 
 // 4.3 Direct Import from Google Sheets URL
-router.post('/import-google-sheets', async (req: Request, res: Response) => {
+router.post('/import-google-sheets', requireAdminAuth, async (req: Request, res: Response) => {
   try {
     const { url, replace = true } = req.body;
     if (!url || typeof url !== 'string' || !url.trim()) {
@@ -695,13 +703,13 @@ router.post('/import-google-sheets', async (req: Request, res: Response) => {
     const parsedProducts = Array.from(itemsMap.values());
 
     if (replace) {
-      executeRun(`DELETE FROM marketplace_products`);
+      await runSql(`DELETE FROM marketplace_products`);
     }
 
     let totalVariantsCount = 0;
     for (const p of parsedProducts) {
       totalVariantsCount += (p.variants?.length || 0);
-      executeRun(`
+      await runSql(`
         INSERT INTO marketplace_products (
           id, tilda_uid, sku, brand, name, category, niche,
           short_description, full_description, text_html, modifications_text,
@@ -774,8 +782,6 @@ router.post('/import-google-sheets', async (req: Request, res: Response) => {
       ]);
     }
 
-    saveDb();
-
     res.json({
       success: true,
       count: parsedProducts.length,
@@ -789,7 +795,7 @@ router.post('/import-google-sheets', async (req: Request, res: Response) => {
 });
 
 // 4.1. Fetch Raw Sheet CSV for client-side progressive batch processing
-router.post('/fetch-sheet-csv', async (req: Request, res: Response) => {
+router.post('/fetch-sheet-csv', requireAdminAuth, async (req: Request, res: Response) => {
   try {
     const { url } = req.body;
     if (!url) {
@@ -821,7 +827,7 @@ router.post('/fetch-sheet-csv', async (req: Request, res: Response) => {
 });
 
 // 4.2. Progressive Batch Sync - Saves a single batch of products and variants with live progress
-router.post('/sync-batch', async (req: Request, res: Response) => {
+router.post('/sync-batch', requireAdminAuth, async (req: Request, res: Response) => {
   try {
     const { items, batchIndex = 0, totalBatches = 1, replace = false } = req.body;
 

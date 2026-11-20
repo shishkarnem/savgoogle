@@ -1,12 +1,12 @@
 import crypto from 'crypto';
-import { executeQuery } from '../db/database';
+import { getOne } from '../db/database';
 
 /**
  * Валидация Telegram WebApp initData с помощью HMAC-SHA256
  * @param initData Сырая строка параметров от window.Telegram.WebApp.initData
  * @param customBotToken Опционально переданный токен бота
  */
-export function validateTelegramInitData(initData: string, customBotToken?: string): { isValid: boolean; parsedData?: any; error?: string } {
+export async function validateTelegramInitData(initData: string, customBotToken?: string): Promise<{ isValid: boolean; parsedData?: any; error?: string }> {
   if (!initData || typeof initData !== 'string') {
     return { isValid: false, error: 'Empty initData provided' };
   }
@@ -22,8 +22,8 @@ export function validateTelegramInitData(initData: string, customBotToken?: stri
     // Получаем токен бота из базы данных BD ProTalk (bot_settings) или переменных окружения
     let botToken = customBotToken;
     if (!botToken) {
-      const botSettings = executeQuery(`SELECT token FROM bot_settings WHERE id = 'main_bot' LIMIT 1`);
-      botToken = botSettings?.[0]?.token || process.env.TELEGRAM_BOT_TOKEN || '8143249764:AAFFU1jS_G9xKk3Jq5F4gZz2bYqX1t_default';
+      const botSettings = await getOne<any>(`SELECT token FROM bot_settings WHERE id = 'main_bot' LIMIT 1`);
+      botToken = botSettings?.token || process.env.TELEGRAM_BOT_TOKEN || '8143249764:AAFFU1jS_G9xKk3Jq5F4gZz2bYqX1t_default';
     }
 
     // Сортировка пар параметров по алфавиту за исключением 'hash'

@@ -26,6 +26,9 @@ import GlobalFooter from '../components/GlobalFooter';
 import { MarketplaceItem, ProductVariant } from '@/types';
 import { INITIAL_MARKETPLACE_ITEMS, MARKETPLACE_CATEGORIES, extractCategoriesFromItems } from '@/data/marketplaceData';
 import { generateProductSlug } from '@/utils/slugUtils';
+import MobileMarketplaceView from '@/components/mobile/MobileMarketplaceView';
+import PageSeo, { buildBreadcrumbJsonLd, getCanonicalOrigin } from '@/components/common/PageSeo';
+import { ensureCatalogProductPdf } from './marketplace/productDetailSpecs';
 
 export const MarketplacePage: React.FC = () => {
   const navigate = useNavigate();
@@ -290,12 +293,68 @@ export const MarketplacePage: React.FC = () => {
     setCategorySearchQuery('');
   };
 
+  const origin = getCanonicalOrigin();
+  const marketJsonLd = useMemo(
+    () => [
+      {
+        '@type': 'CollectionPage',
+        url: `${origin}/marketplace`,
+        name: 'Маркетплейс готовых ИИ-решений SAV AI'
+      },
+      {
+        '@type': 'ItemList',
+        itemListElement: displayedItems.slice(0, 20).map((it, idx) => ({
+          '@type': 'ListItem',
+          position: idx + 1,
+          url: `${origin}/marketplace/${encodeURIComponent(generateProductSlug(it.name || it.id))}`,
+          name: it.name
+        }))
+      },
+      buildBreadcrumbJsonLd([
+        { name: 'Главная', path: '/' },
+        { name: 'Маркетплейс ИИ-решений', path: '/marketplace' }
+      ])
+    ],
+    [origin, displayedItems]
+  );
+
   return (
     <div className="min-h-screen flex flex-col items-center p-3 md:p-8 relative">
+      <PageSeo
+        title="Маркетплейс ИИ-агентов и готовых решений автоматизации — SAV AI"
+        description="Каталог из 200+ автономных ИИ-сотрудников: голосовые роботы, нейро-продавцы, умные воронки и CRM-интеграции для любой ниши."
+        keywords="маркетплейс ИИ, готовые ИИ агенты, купить чат бота, нейро-продавец, автоматизация ниш SAV AI"
+        canonicalPath="/marketplace"
+        jsonLd={marketJsonLd}
+      />
       <DevModeToggle />
       <Header onLogoClick={() => navigate('/')} />
 
-      <main className="w-full max-w-7xl flex-grow space-y-6 mt-2">
+      {/* Mobile single-screen viewport with screen switcher (no page scroll against 3D model) */}
+      <div className="w-full md:hidden flex-1 flex flex-col overflow-hidden">
+        <MobileMarketplaceView
+          items={items}
+          filteredItems={filteredItems}
+          categories={categories}
+          selectedCategories={selectedCategories}
+          toggleCategory={toggleCategory}
+          selectedTypes={selectedTypes}
+          toggleType={toggleType}
+          selectedSegments={selectedSegments}
+          toggleSegment={toggleSegment}
+          searchQuery={searchQuery}
+          setSearchQuery={setSearchQuery}
+          clearAllFilters={clearAllFilters}
+          onOpenOrderModal={(item) => {
+            setOrderModalItem(item);
+            setSelectedVariant(item.variants ? item.variants[0] : null);
+            setIsAuditModalOpen(true);
+          }}
+        />
+      </div>
+
+      {/* Desktop layout: standard full grid with footer */}
+      <main className="hidden md:block w-full max-w-7xl flex-grow space-y-6 mt-2">
         {/* Top Title & Highlights in Liquid Glass Apple style */}
         <div className="liquid-bubble-plate border border-amber-400/35 rounded-3xl p-6 md:p-8 shadow-xl relative overflow-hidden backdrop-blur-2xl">
           <span className="liquid-bubble-glare" />
@@ -328,11 +387,13 @@ export const MarketplacePage: React.FC = () => {
           </div>
         </div>
 
-        {/* Vertical Multi-Select Filter Panel & Search Controls */}
-        <div ref={dropdownRef} className="liquid-bubble-plate border border-amber-400/35 rounded-3xl p-5 md:p-6 space-y-4 shadow-xl relative z-30 overflow-visible backdrop-blur-2xl">
-          <span className="liquid-bubble-glare" />
+        {/* Vertical Multi-Select Filter Panel & Search Controls (overflow-visible foreground layer) */}
+        <div ref={dropdownRef} className="rounded-3xl p-5 md:p-6 space-y-4 shadow-xl relative z-[60]">
+          <div className="liquid-bubble-plate absolute inset-0 rounded-3xl pointer-events-none">
+            <span className="liquid-bubble-glare" />
+          </div>
           {/* Top Row: Search input + Sorting selector */}
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-center relative z-20">
+          <div className={`grid grid-cols-1 md:grid-cols-12 gap-3 items-center relative ${openDropdown === 'sort' ? 'z-[75]' : 'z-40'}`}>
             {/* Search Input */}
             <div className="md:col-span-8 relative">
               <Search className="w-5 h-5 absolute left-4 top-1/2 -translate-y-1/2 text-white/50" />
@@ -354,7 +415,7 @@ export const MarketplacePage: React.FC = () => {
             </div>
 
             {/* Sort Selector with Liquid Glass blurred dropdown */}
-            <div className="md:col-span-4 relative z-30">
+            <div className={`md:col-span-4 relative ${openDropdown === 'sort' ? 'z-[80]' : 'z-40'}`}>
               <button
                 type="button"
                 onClick={() => setOpenDropdown(openDropdown === 'sort' ? null : 'sort')}
@@ -382,7 +443,7 @@ export const MarketplacePage: React.FC = () => {
                     animate={{ opacity: 1, y: 0, scale: 1 }}
                     exit={{ opacity: 0, y: 10, scale: 0.98 }}
                     transition={{ duration: 0.18 }}
-                    className="absolute top-full left-0 right-0 z-50 mt-2 p-2.5 rounded-2xl backdrop-blur-3xl bg-[#090d16]/95 border border-amber-400/40 shadow-[0_20px_60px_rgba(0,0,0,0.95)] space-y-1"
+                    className="absolute top-full left-0 right-0 z-50 mt-2 p-2.5 rounded-2xl backdrop-blur-3xl bg-[#120d09]/95 border border-amber-400/45 shadow-[0_20px_60px_rgba(0,0,0,0.95)] space-y-1"
                   >
                     {[
                       { id: 'default', label: 'По названию (по умолчанию)' },
@@ -417,9 +478,9 @@ export const MarketplacePage: React.FC = () => {
           </div>
 
           {/* Bottom Row: 3 Vertical Multi-Select Dropdown Triggers */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 relative z-30">
+          <div className={`grid grid-cols-1 sm:grid-cols-3 gap-3 relative ${openDropdown && openDropdown !== 'sort' ? 'z-[75]' : 'z-30'}`}>
             {/* Dropdown 1: Categories / Industries */}
-            <div className={`relative ${openDropdown === 'category' ? 'z-50' : 'z-20'}`}>
+            <div className={`relative ${openDropdown === 'category' ? 'z-[80]' : 'z-20'}`}>
               <button
                 type="button"
                 onClick={() => setOpenDropdown(openDropdown === 'category' ? null : 'category')}
@@ -448,7 +509,7 @@ export const MarketplacePage: React.FC = () => {
                     animate={{ opacity: 1, y: 0, scale: 1 }}
                     exit={{ opacity: 0, y: 10, scale: 0.98 }}
                     transition={{ duration: 0.18 }}
-                    className="absolute top-full left-0 right-0 z-50 mt-2 p-3.5 rounded-2xl backdrop-blur-3xl bg-[#0a0a10]/95 border border-amber-400/40 shadow-[0_20px_60px_rgba(0,0,0,0.9)] space-y-3 max-h-80 overflow-y-auto"
+                    className="absolute top-full left-0 right-0 z-50 mt-2 p-3.5 rounded-2xl backdrop-blur-3xl bg-[#120d09]/95 border border-amber-400/45 shadow-[0_20px_60px_rgba(0,0,0,0.9)] space-y-3 max-h-80 overflow-y-auto"
                   >
                     {/* Search inside categories */}
                     <div className="relative">
@@ -517,7 +578,7 @@ export const MarketplacePage: React.FC = () => {
             </div>
 
             {/* Dropdown 2: Products & Services (Товары / Услуги) */}
-            <div className={`relative ${openDropdown === 'type' ? 'z-50' : 'z-20'}`}>
+            <div className={`relative ${openDropdown === 'type' ? 'z-[80]' : 'z-20'}`}>
               <button
                 type="button"
                 onClick={() => setOpenDropdown(openDropdown === 'type' ? null : 'type')}
@@ -546,7 +607,7 @@ export const MarketplacePage: React.FC = () => {
                     animate={{ opacity: 1, y: 0, scale: 1 }}
                     exit={{ opacity: 0, y: 10, scale: 0.98 }}
                     transition={{ duration: 0.18 }}
-                    className="absolute top-full left-0 right-0 z-50 mt-2 p-3.5 rounded-2xl backdrop-blur-3xl bg-[#090d16]/95 border border-amber-400/40 shadow-[0_20px_60px_rgba(0,0,0,0.95)] space-y-2"
+                    className="absolute top-full left-0 right-0 z-50 mt-2 p-3.5 rounded-2xl backdrop-blur-3xl bg-[#120d09]/95 border border-amber-400/45 shadow-[0_20px_60px_rgba(0,0,0,0.95)] space-y-2"
                   >
                     <div className="text-sm text-white/70 px-1 pb-1 border-b border-white/10 flex items-center justify-between">
                       <span>Выберите направления бизнеса:</span>
@@ -597,7 +658,7 @@ export const MarketplacePage: React.FC = () => {
             </div>
 
             {/* Dropdown 3: B2C & B2B Segments */}
-            <div className={`relative ${openDropdown === 'segment' ? 'z-50' : 'z-20'}`}>
+            <div className={`relative ${openDropdown === 'segment' ? 'z-[80]' : 'z-20'}`}>
               <button
                 type="button"
                 onClick={() => setOpenDropdown(openDropdown === 'segment' ? null : 'segment')}
@@ -626,7 +687,7 @@ export const MarketplacePage: React.FC = () => {
                     animate={{ opacity: 1, y: 0, scale: 1 }}
                     exit={{ opacity: 0, y: 10, scale: 0.98 }}
                     transition={{ duration: 0.18 }}
-                    className="absolute top-full left-0 right-0 z-50 mt-2 p-3.5 rounded-2xl backdrop-blur-3xl bg-[#090d16]/95 border border-amber-400/40 shadow-[0_20px_60px_rgba(0,0,0,0.95)] space-y-2"
+                    className="absolute top-full left-0 right-0 z-50 mt-2 p-3.5 rounded-2xl backdrop-blur-3xl bg-[#120d09]/95 border border-amber-400/45 shadow-[0_20px_60px_rgba(0,0,0,0.95)] space-y-2"
                   >
                     <div className="text-sm text-white/70 px-1 pb-1 border-b border-white/10 flex items-center justify-between">
                       <span>Выберите целевой сегмент:</span>
@@ -739,7 +800,7 @@ export const MarketplacePage: React.FC = () => {
         </div>
 
         {/* Results Counter Bar */}
-        <div className="flex items-center justify-between px-2 text-sm text-white/70">
+        <div className="flex items-center justify-between px-2 text-sm text-white/70 relative z-10">
           <div>
             Найдено решений: <span className="font-semibold text-white">{filteredItems.length}</span>
             {filteredItems.length > 0 && (
@@ -752,7 +813,7 @@ export const MarketplacePage: React.FC = () => {
 
         {/* Clean Product Grid (No rating stars, no generic feature bullets) */}
         {filteredItems.length === 0 ? (
-          <div className="rounded-3xl backdrop-blur-xl bg-black/30 border border-white/20 p-12 text-center space-y-4">
+          <div className="rounded-3xl backdrop-blur-xl bg-black/30 border border-white/20 p-12 text-center space-y-4 relative z-10">
             <ShoppingBag className="w-16 h-16 text-white/40 mx-auto" />
             <h3 className="text-xl font-bold bg-gradient-to-r from-amber-200 via-amber-300 to-amber-400 bg-clip-text text-transparent">
               Товары не найдены
@@ -768,7 +829,7 @@ export const MarketplacePage: React.FC = () => {
             </button>
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 relative z-10">
             {displayedItems.map((item) => {
               const productUrl = `/marketplace/${generateProductSlug(item.name || item.id)}`;
               const lowestPrice = item.price || 3600;
@@ -902,17 +963,16 @@ export const MarketplacePage: React.FC = () => {
         </div>
       </main>
 
-      {/* Global Footer */}
-      <GlobalFooter />
+      {/* Global Footer (Desktop) */}
+      <div className="hidden md:block w-full">
+        <GlobalFooter />
+      </div>
 
-      {/* Business Audit Modal */}
       {orderModalItem && (
         <BusinessAuditModal
           isOpen={isAuditModalOpen}
-          onClose={() => {
-            setIsAuditModalOpen(false);
-            setOrderModalItem(null);
-          }}
+          onClose={() => { setIsAuditModalOpen(false); setOrderModalItem(null); }}
+          ensurePdf={(ctx) => ensureCatalogProductPdf({ product: orderModalItem, selectedVariant, companyName: ctx?.companyName, additionalNote: ctx?.additionalNote })}
           initialData={{
             source: 'marketplace_catalog',
             tariffName: orderModalItem.name,

@@ -29,7 +29,8 @@ import GlobalFooter from '@/components/GlobalFooter';
 import { 
   getExpertRealName, 
   formatExpertPseudonym, 
-  formatExpertFullTitle 
+  formatExpertFullTitle,
+  normalizeAssetUrl
 } from '@/utils/expertUtils';
 import { useToast } from '@/hooks/use-toast';
 import { useActionTracker } from '@/hooks/useActionTracker';
@@ -115,10 +116,14 @@ export const CalculatorStep2: React.FC = () => {
         const { data, error } = await protalkDb
           .from('sav_experts')
           .select('*')
+          .eq('status', 'active')
           .order('created_at', { ascending: true });
 
         if (!error && data && data.length > 0) {
-          let list = [...data];
+          let list = data.map((e: any) => ({
+            ...e,
+            photo_url: normalizeAssetUrl(e.photo_url) || e.photo_url
+          }));
           const saved = sessionStorage.getItem('sav-calculator-data');
           let targetId = selectedExpertId;
           let targetName = selectedExpertName;
@@ -532,14 +537,14 @@ export const CalculatorStep2: React.FC = () => {
                 )}
               </div>
 
-              {/* Thumbnails Strip */}
-              <div className="flex items-center justify-center gap-2 overflow-x-auto py-2">
+              {/* Thumbnails Grid (wrapped cleanly for mobile width) */}
+              <div className="flex flex-wrap items-center justify-center gap-2 py-2">
                 {experts.map((exp, idx) => (
                   <button
                     key={exp.id}
                     type="button"
                     onClick={() => setCurrentIndex(idx)}
-                    className={`w-20 aspect-video rounded-xl overflow-hidden border-2 transition-all shrink-0 cursor-pointer ${
+                    className={`w-16 sm:w-20 aspect-video rounded-xl overflow-hidden border-2 transition-all shrink-0 cursor-pointer ${
                       currentIndex === idx
                         ? 'border-amber-400 scale-105 shadow-[0_0_12px_rgba(231,199,104,0.5)]'
                         : 'border-white/20 opacity-60 hover:opacity-100'

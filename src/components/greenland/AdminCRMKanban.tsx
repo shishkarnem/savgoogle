@@ -194,13 +194,13 @@ export const AdminCRMKanban: React.FC<AdminCRMKanbanProps> = ({
           />
         </div>
         <div className="flex items-center gap-2.5 text-sm text-zinc-300 z-10 flex-wrap">
-          <span className="liquid-bubble-secondary px-3 py-1.5 rounded-xl border border-white/10 font-medium text-xs sm:text-sm">
+          <span className="liquid-bubble-secondary px-3 py-1.5 rounded-xl border border-white/10 font-medium text-sm sm:text-sm">
             Всего карточек: <strong className="text-amber-300 font-bold">{filteredData.length}</strong>
           </span>
-          <span className="liquid-bubble-secondary px-3 py-1.5 rounded-xl border border-white/10 font-medium text-xs sm:text-sm">
+          <span className="liquid-bubble-secondary px-3 py-1.5 rounded-xl border border-white/10 font-medium text-sm sm:text-sm">
             Колонок: <strong className="text-amber-300 font-bold">{allStages.length}</strong>
           </span>
-          <span className="text-xs text-zinc-400 border border-white/10 px-2.5 py-1.5 rounded-xl bg-white/[0.02] hidden md:inline">
+          <span className="text-sm text-zinc-400 border border-white/10 px-2.5 py-1.5 rounded-xl bg-white/[0.02] hidden md:inline">
             Перетаскивайте карточки между колонками
           </span>
         </div>
@@ -245,7 +245,7 @@ export const AdminCRMKanban: React.FC<AdminCRMKanbanProps> = ({
                       {stage}
                     </h3>
                   </div>
-                  <span className="px-2 py-0.5 rounded-full text-xs font-semibold liquid-bubble-gold text-amber-950 border border-amber-300 shadow-sm shrink-0">
+                  <span className="px-2 py-0.5 rounded-full text-sm font-semibold liquid-bubble-gold text-amber-950 border border-amber-300 shadow-sm shrink-0">
                     {cards.length}
                   </span>
                 </div>
@@ -253,7 +253,7 @@ export const AdminCRMKanban: React.FC<AdminCRMKanbanProps> = ({
                 {/* Cards Column Body with Drag & Drop */}
                 <div className="p-2 space-y-2.5 overflow-y-auto flex-grow custom-scrollbar z-10 min-h-[160px] w-full min-w-0">
                   {cards.length === 0 ? (
-                    <div className={`text-center py-8 px-2 rounded-xl text-xs italic transition-colors border border-dashed ${
+                    <div className={`text-center py-8 px-2 rounded-xl text-sm italic transition-colors border border-dashed ${
                       isColumnOver
                         ? 'border-amber-400/60 bg-amber-400/10 text-amber-300 font-medium'
                         : 'border-white/10 text-zinc-500'
@@ -293,7 +293,7 @@ export const AdminCRMKanban: React.FC<AdminCRMKanbanProps> = ({
                                 </h4>
                               </div>
                               {card.telegram && (
-                                <p className="text-xs text-amber-300/90 font-mono truncate pl-3.5 min-w-0" title={card.telegram}>
+                                <p className="text-sm text-amber-300/90 font-mono truncate pl-3.5 min-w-0" title={card.telegram}>
                                   {card.telegram.startsWith('@') ? card.telegram : `@${card.telegram}`}
                                 </p>
                               )}
@@ -311,7 +311,7 @@ export const AdminCRMKanban: React.FC<AdminCRMKanbanProps> = ({
                           </div>
 
                           {/* Badges / Info — compact text layout */}
-                          <div className="space-y-1 text-xs text-zinc-300 mb-2 pl-0.5 min-w-0 overflow-hidden">
+                          <div className="space-y-1 text-sm text-zinc-300 mb-2 pl-0.5 min-w-0 overflow-hidden">
                             {card.telegram_id && (
                               <div className="flex items-center justify-between gap-1 min-w-0">
                                 <span className="text-zinc-400 shrink-0">TG ID:</span>
@@ -334,13 +334,13 @@ export const AdminCRMKanban: React.FC<AdminCRMKanbanProps> = ({
                             )}
 
                             {card.progress && (
-                              <div className="pt-1 border-t border-white/5 text-xs text-zinc-300 whitespace-pre-line leading-relaxed break-words min-w-0">
+                              <div className="pt-1 border-t border-white/5 text-sm text-zinc-300 whitespace-pre-line leading-relaxed break-words min-w-0">
                                 {card.progress}
                               </div>
                             )}
 
                             {card.comment && (
-                              <div className="text-xs text-zinc-400 italic truncate pt-0.5 min-w-0" title={card.comment}>
+                              <div className="text-sm text-zinc-400 italic truncate pt-0.5 min-w-0" title={card.comment}>
                                 💬 {card.comment}
                               </div>
                             )}
@@ -348,7 +348,7 @@ export const AdminCRMKanban: React.FC<AdminCRMKanbanProps> = ({
 
                           {/* Move Stage Selector & Drag Prompt */}
                           <div className="pt-1.5 border-t border-white/10 flex items-center justify-between gap-1.5 min-w-0">
-                            <span className="text-xs text-zinc-400 flex items-center gap-1 shrink-0">
+                            <span className="text-sm text-zinc-400 flex items-center gap-1 shrink-0">
                               <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />
                               Этап:
                             </span>
@@ -356,7 +356,7 @@ export const AdminCRMKanban: React.FC<AdminCRMKanbanProps> = ({
                               value={card.status || stage}
                               disabled={isMoving}
                               onChange={e => handleMoveStage(card, e.target.value)}
-                              className="bg-zinc-950/80 border border-white/15 focus:border-amber-400 rounded-lg px-2 py-0.5 text-xs text-white outline-none cursor-pointer max-w-[125px] truncate"
+                              className="bg-zinc-950/80 border border-white/15 focus:border-amber-400 rounded-lg px-2 py-0.5 text-sm text-white outline-none cursor-pointer max-w-[125px] truncate"
                             >
                               {allStages.map(s => (
                                 <option key={s} value={s} className="bg-zinc-900 text-white">

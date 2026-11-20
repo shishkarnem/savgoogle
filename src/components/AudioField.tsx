@@ -389,7 +389,7 @@ export const AudioField: React.FC<AudioFieldProps> = ({
               <button
                 type="button"
                 onClick={() => setViewMode('edit')}
-                className="absolute top-2 right-2 px-2.5 py-1 rounded-lg bg-black/80 hover:bg-black text-amber-300 hover:text-white border border-amber-400/40 text-xs font-medium transition-all shadow-md flex items-center gap-1 opacity-80 hover:opacity-100 cursor-pointer"
+                className="absolute top-2 right-2 px-2.5 py-1 rounded-lg bg-black/80 hover:bg-black text-amber-300 hover:text-white border border-amber-400/40 text-sm font-medium transition-all shadow-md flex items-center gap-1 opacity-80 hover:opacity-100 cursor-pointer"
                 title="Переключиться в режим редактирования"
               >
                 <Edit3 className="w-3 h-3" />

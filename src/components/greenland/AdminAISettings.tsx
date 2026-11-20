@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Bot, Save, RefreshCw, Check, AlertCircle, Settings, Zap, Shield, Copy, PlusCircle, Trash2, X } from 'lucide-react';
 import { protalkDb } from '@/integrations/protalk/client';
 import RealisticSmokeBackdrop from '@/components/RealisticSmokeBackdrop';
+import { LiquidConfirmDialog } from '@/components/common/LiquidConfirmDialog';
 
 interface AIAgentConfig {
   id: string;
@@ -140,6 +141,7 @@ export const AdminAISettings: React.FC = () => {
     gateway_url: 'https://api.pro-talk.ru',
     system_prompt: '',
   });
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
   const loadConfigs = async () => {
     setLoading(true);
@@ -241,9 +243,14 @@ export const AdminAISettings: React.FC = () => {
   };
 
   const deleteConfig = async (id: string) => {
-    if (!confirm('Удалить конфигурацию этого агента?')) return;
+    setConfirmDeleteId(id);
+  };
+
+  const executeDeleteConfig = async () => {
+    if (!confirmDeleteId) return;
     try {
-      await protalkDb.from('ai_agent_configs' as any).delete().eq('id', id);
+      await protalkDb.from('ai_agent_configs' as any).delete().eq('id', confirmDeleteId);
+      setConfirmDeleteId(null);
       loadConfigs();
     } catch (e) {
       console.error('Failed to delete config:', e);
@@ -765,6 +772,15 @@ export const AdminAISettings: React.FC = () => {
 {JSON.stringify(PROTALK_CONFIG_EXAMPLE, null, 2)}
         </pre>
       </div>
+
+      <LiquidConfirmDialog
+        open={Boolean(confirmDeleteId)}
+        title="Удаление конфигурации агента"
+        message="Удалить конфигурацию этого AI-агента из базы данных?"
+        confirmLabel="Удалить"
+        onConfirm={executeDeleteConfig}
+        onCancel={() => setConfirmDeleteId(null)}
+      />
     </div>
   );
 };

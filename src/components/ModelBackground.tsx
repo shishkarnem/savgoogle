@@ -58,16 +58,16 @@ export const ModelBackground: React.FC<ModelBackgroundProps> = ({ onModelLoaded 
     return false;
   });
 
-  const [isLoaded, setIsLoaded] = useState(false);
+  const isLoadedRef = useRef(false);
+  const outerWrapperRef = useRef<HTMLDivElement | null>(null);
   const modelViewerRef = useRef<HTMLElement | null>(null);
   const userOffsetAzimuth = useRef<number>(0);
-  const [cameraOrbitStr, setCameraOrbitStr] = useState<string>(
-    `${baseAzimuth}deg ${basePolar}deg ${baseRadius}`
-  );
-  const [containerTransform, setContainerTransform] = useState<string>('translate3d(0, 0, 0)');
+  const initialCameraOrbit = `${baseAzimuth}deg ${basePolar}deg ${baseRadius}`;
+  const lastOrbitRef = useRef<string>(initialCameraOrbit);
+  const lastOrbitUpdateTsRef = useRef<number>(0);
+  const containerRef = useRef<HTMLDivElement | null>(null);
   const isInteractingRef = useRef(false);
   const animFrameRef = useRef<number | null>(null);
-  const lastTimeRef = useRef<number>(0);
 
   useEffect(() => {
     const handleResize = () => {
@@ -96,40 +96,61 @@ export const ModelBackground: React.FC<ModelBackgroundProps> = ({ onModelLoaded 
   }, [handleMouseMove, isMobile]);
 
   useEffect(() => {
+    lastOrbitRef.current = `${baseAzimuth}deg ${basePolar}deg ${baseRadius}`;
+
+    if (isMobile) {
+      return;
+    }
+
     let active = true;
 
     const loop = (timestamp: number) => {
       if (!active) return;
-
-      // Mobile FPS throttling (30fps) for smooth buttery performance without overheating
-      if (isMobile) {
-        if (timestamp - lastTimeRef.current < 33.33) {
-          animFrameRef.current = requestAnimationFrame(loop);
-          return;
-        }
-        lastTimeRef.current = timestamp;
+      if (document.hidden) {
+        animFrameRef.current = requestAnimationFrame(loop);
+        return;
       }
 
       if (!isInteractingRef.current) {
-        // Snappy lerp damping for agile, immediate response
-        mouseRef.current.currentX += (mouseRef.current.targetX - mouseRef.current.currentX) * 0.075;
-        mouseRef.current.currentY += (mouseRef.current.targetY - mouseRef.current.currentY) * 0.075;
+        const dx = mouseRef.current.targetX - mouseRef.current.currentX;
+        const dy = mouseRef.current.targetY - mouseRef.current.currentY;
 
-        const curX = mouseRef.current.currentX;
-        const curY = mouseRef.current.currentY;
+        if (Math.abs(dx) > 0.0005 || Math.abs(dy) > 0.0005) {
+          // Snappy lerp damping for agile, immediate response
+          mouseRef.current.currentX += dx * 0.075;
+          mouseRef.current.currentY += dy * 0.075;
 
-        // Angular reaction
-        const computedAzimuth = baseAzimuth + userOffsetAzimuth.current + curX * 48;
-        const computedPolar = Math.min(94, Math.max(52, basePolar + curY * 24));
+          const curX = mouseRef.current.currentX;
+          const curY = mouseRef.current.currentY;
 
-        setCameraOrbitStr(`${computedAzimuth.toFixed(2)}deg ${computedPolar.toFixed(2)}deg ${baseRadius}`);
+          // Parallax translation directly on DOM container to prevent React state thrashing
+          const transX = curX * -35;
+          const transY = curY * -25;
+          const scale = 1 + (Math.abs(curX) + Math.abs(curY)) * 0.025;
 
-        // Parallax translation
-        const transX = curX * (isMobile ? -15 : -35);
-        const transY = curY * (isMobile ? -10 : -25);
-        const scale = 1 + (Math.abs(curX) + Math.abs(curY)) * (isMobile ? 0.01 : 0.025);
+          if (containerRef.current) {
+            containerRef.current.style.transform = `translate3d(${transX.toFixed(2)}px, ${transY.toFixed(2)}px, 0) scale(${scale.toFixed(3)})`;
+          }
 
-        setContainerTransform(`translate3d(${transX.toFixed(2)}px, ${transY.toFixed(2)}px, 0) scale(${scale.toFixed(3)})`);
+          // Only update model-viewer camera-orbit once loaded and throttled (~30Hz) when value actually changes
+          const viewer = modelViewerRef.current as any;
+          if (
+            isLoadedRef.current &&
+            viewer &&
+            (viewer.loaded || viewer.modelIsVisible) &&
+            timestamp - lastOrbitUpdateTsRef.current >= 32
+          ) {
+            const computedAzimuth = baseAzimuth + userOffsetAzimuth.current + curX * 48;
+            const computedPolar = Math.min(94, Math.max(52, basePolar + curY * 24));
+            const orbit = `${computedAzimuth.toFixed(1)}deg ${computedPolar.toFixed(1)}deg ${baseRadius}`;
+
+            if (orbit !== lastOrbitRef.current) {
+              lastOrbitRef.current = orbit;
+              lastOrbitUpdateTsRef.current = timestamp;
+              viewer.cameraOrbit = orbit;
+            }
+          }
+        }
       }
 
       animFrameRef.current = requestAnimationFrame(loop);
@@ -148,12 +169,14 @@ export const ModelBackground: React.FC<ModelBackgroundProps> = ({ onModelLoaded 
   const effectiveModelUrl =
     (typeof window !== 'undefined' && (
       window.__SAV_MODEL_BLOBS?.[modelUrl] ||
-      (modelUrl === '/file/12/robot-full-optimized.glb' ? window.__SAV_MODEL_BLOBS?.['/file/12/robot-full-optimized.glb'] : undefined) ||
-      (modelUrl === '/file/biH5cJqb' ? window.__SAV_MODEL_BLOBS?.['/file/12/robot-full-optimized.glb'] : undefined)
+      window.__SAV_MODEL_BLOBS?.[modelKey]
     )) || modelUrl;
 
   const handleViewerLoad = useCallback(() => {
-    setIsLoaded(true);
+    isLoadedRef.current = true;
+    if (outerWrapperRef.current) {
+      outerWrapperRef.current.style.opacity = '1';
+    }
     if (onModelLoaded) {
       onModelLoaded();
     }
@@ -212,15 +235,16 @@ export const ModelBackground: React.FC<ModelBackgroundProps> = ({ onModelLoaded 
 
   return (
     <div
+      ref={outerWrapperRef}
       className="fixed inset-0 w-full h-full pointer-events-none z-[1] overflow-hidden select-none transition-opacity duration-700"
-      style={{ opacity: isLoaded ? 1 : 0 }}
+      style={{ opacity: 0 }}
       aria-hidden="true"
     >
       {/* 3D Model Holographic Stage with dynamic parallax spatial translation */}
       <div 
+        ref={containerRef}
         className="absolute right-0 top-0 bottom-0 w-full sm:w-[50vw] md:w-[44vw] lg:w-[40vw] xl:w-[36vw] h-full flex items-center justify-center pointer-events-auto will-change-transform"
         style={{
-          transform: containerTransform,
           // Strong Radial Gradient transparency towards model edges to blend seamlessly into background
           maskImage: 'radial-gradient(ellipse 70% 75% at 52% 48%, rgba(0,0,0,1) 25%, rgba(0,0,0,0.65) 55%, rgba(0,0,0,0) 88%)',
           WebkitMaskImage: 'radial-gradient(ellipse 70% 75% at 52% 48%, rgba(0,0,0,1) 25%, rgba(0,0,0,0.65) 55%, rgba(0,0,0,0) 88%)'
@@ -237,7 +261,7 @@ export const ModelBackground: React.FC<ModelBackgroundProps> = ({ onModelLoaded 
           interaction-prompt="none"
           shadow-intensity="1.5"
           shadow-softness="0.8"
-          camera-orbit={cameraOrbitStr}
+          camera-orbit={initialCameraOrbit}
           camera-target={baseTarget}
           field-of-view={baseFov}
           disable-zoom

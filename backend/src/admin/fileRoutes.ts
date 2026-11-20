@@ -1,9 +1,34 @@
 import { Router, Request, Response } from 'express';
 import multer from 'multer';
 import fs from 'fs';
+import os from 'os';
 import path from 'path';
-import { Readable } from 'stream';
 import { getAll, getOne, runSql, saveDb } from '../db/database';
+import { syncFileStorageSequence } from '../services/galleryStorageService';
+
+const TEMP_FALLBACK_UPLOADS_DIR = path.join(os.tmpdir(), 'sav_uploads');
+
+async function insertFileRowSafely(sql: string, params: any[]): Promise<void> {
+  try {
+    await runSql(sql, params);
+  } catch (err: any) {
+    const msg = String(err?.message || '');
+    if (msg.includes('file_storage_pkey') || /Key \(id\)=/i.test(msg)) {
+      await syncFileStorageSequence();
+      await runSql(sql, params);
+    } else {
+      throw err;
+    }
+  }
+}
+
+async function findExistingFileByUrl(url: string): Promise<any | null> {
+  if (!url || !url.trim()) return null;
+  return await getOne(
+    'SELECT * FROM file_storage WHERE url = ? OR original_url = ? LIMIT 1',
+    [url, url]
+  ).catch(() => null);
+}
 
 const router = Router();
 const upload = multer({
@@ -160,40 +185,50 @@ router.get(['/file/:id', '/file/:id/:slug', '/files/:id', '/files/:id/:slug'], a
 
     // Определение MIME-типа
     let contentType = file.mime_type || 'application/octet-stream';
-    if (file.name?.endsWith('.glb') || file.slug?.endsWith('.glb')) {
+    const lowerName = String(file.name || file.filename || file.slug || '').toLowerCase();
+    if (lowerName.endsWith('.pdf')) {
+      contentType = 'application/pdf';
+    } else if (lowerName.endsWith('.glb')) {
       contentType = 'model/gltf-binary';
-    } else if (file.name?.endsWith('.mp4') || file.slug?.endsWith('.mp4')) {
+    } else if (lowerName.endsWith('.mp4')) {
       contentType = 'video/mp4';
-    } else if (file.name?.endsWith('.png') || file.slug?.endsWith('.png')) {
+    } else if (lowerName.endsWith('.png')) {
       contentType = 'image/png';
-    } else if (file.name?.endsWith('.jpg') || file.name?.endsWith('.jpeg')) {
+    } else if (lowerName.endsWith('.jpg') || lowerName.endsWith('.jpeg')) {
       contentType = 'image/jpeg';
-    } else if (file.name?.endsWith('.webp')) {
+    } else if (lowerName.endsWith('.webp')) {
       contentType = 'image/webp';
     }
 
-    // 0. Если ссылка в облаке (хранилище ProTalk/облако), отдаем прямой редирект (302) на облачный URL
+    // 0. Если файл сохранён как локальный fallback в системной временной папке
+    const localCandidate = file.original_url.startsWith('local://')
+      ? path.resolve(file.original_url.replace('local://', ''))
+      : file.file_key && file.slug
+        ? path.join(TEMP_FALLBACK_UPLOADS_DIR, `${file.file_key}_${file.slug}`)
+        : '';
+
+    if (localCandidate && fs.existsSync(localCandidate)) {
+      res.setHeader('Access-Control-Allow-Origin', '*');
+      res.setHeader('Cache-Control', 'public, max-age=86400, must-revalidate');
+      res.setHeader('Content-Type', contentType);
+      res.setHeader('Content-Disposition', `inline; filename="${encodeURIComponent(file.name || file.filename || file.slug || 'file')}"`);
+      res.setHeader('Accept-Ranges', 'bytes');
+      return res.sendFile(localCandidate);
+    }
+
+    // 1. Если локальной копии нет, а ссылка в облаке — отдаем прямой редирект (302) на облачный URL
     if (file.original_url.startsWith('http://') || file.original_url.startsWith('https://')) {
       let targetUrl = file.original_url;
       if (targetUrl.startsWith('https://filestore.pro-talk.ru/')) {
         const fileTail = targetUrl.replace('https://filestore.pro-talk.ru/', '');
         targetUrl = `https://file.pro-talk.ru/tgf/${fileTail}`;
+      } else if (targetUrl.startsWith('http://filestore.pro-talk.ru/')) {
+        const fileTail = targetUrl.replace('http://filestore.pro-talk.ru/', '');
+        targetUrl = `https://file.pro-talk.ru/tgf/${fileTail}`;
       }
       res.setHeader('Access-Control-Allow-Origin', '*');
       res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
       return res.redirect(302, targetUrl);
-    }
-
-    // 1. Если файл сохранен локально (fallback при сбое внешнего хранилища)
-    if (file.original_url.startsWith('local://')) {
-      const localFilePath = path.resolve(file.original_url.replace('local://', ''));
-      if (fs.existsSync(localFilePath)) {
-        res.setHeader('Access-Control-Allow-Origin', '*');
-        res.setHeader('Cache-Control', 'public, max-age=86400, must-revalidate');
-        res.setHeader('Content-Type', contentType);
-        res.setHeader('Accept-Ranges', 'bytes');
-        return res.sendFile(localFilePath);
-      }
     }
 
     return res.status(404).send('File not found');
@@ -239,10 +274,13 @@ router.get(['/api/files', '/api/admin/files'], async (req: Request, res: Respons
 
     // Дополняем каждый файл вычисленной короткой и полной ссылкой с поддержкой текущего домена
     const enrichedFiles = files.map((f: any) => {
-      const slug = f.slug || transliterateFilename(f.name);
+      const slug = f.slug || transliterateFilename(f.name || f.filename || 'file');
+      const normalizedUrl = (f.original_url || f.url || '').replace(/^https?:\/\/filestore\.pro-talk\.ru\//i, 'https://file.pro-talk.ru/tgf/');
       return {
         ...f,
+        name: f.name || f.filename,
         slug,
+        direct_url: normalizedUrl,
         short_url: `/file/${f.id}/${slug}`,
         short_key_url: `/file/${f.file_key}/${slug}`,
         full_url: `${origin}/file/${f.id}/${slug}`,
@@ -276,16 +314,7 @@ router.post(['/api/admin/files/upload', '/api/files/upload'], upload.single('fil
     let fileKey = '';
     for (let i = 0; i < 8; i++) fileKey += chars.charAt(Math.floor(Math.random() * chars.length));
 
-    // Надежное сохранение файла в локальное хранилище data/uploads
-    const uploadsDir = path.join(process.cwd(), 'data', 'uploads');
-    if (!fs.existsSync(uploadsDir)) {
-      fs.mkdirSync(uploadsDir, { recursive: true });
-    }
-    const localFileName = `${fileKey}_${slug}`;
-    const localFilePath = path.join(uploadsDir, localFileName);
-    fs.writeFileSync(localFilePath, req.file.buffer);
-
-    // Подготавливаем FormData для отправки в ProTalk / FileStore с сохранением альфа-канала
+    // Подготавливаем FormData для отправки в ProTalk / FileStore из памяти (без записи копий в код проекта)
     const formData = new FormData();
     const fileBlob = new Blob([req.file.buffer], { type: mimeType });
     formData.append('file', fileBlob, fileName);
@@ -328,41 +357,57 @@ router.post(['/api/admin/files/upload', '/api/files/upload'], upload.single('fil
       }
     }
 
-
-
-    // 3. Если удаленное хранилище вернуло ошибку или недоступно, используем гарантированное локальное хранение
+    // 2. Если удаленное хранилище временно недоступно, пишем только в системный temp
     if (!remoteUrl) {
+      if (!fs.existsSync(TEMP_FALLBACK_UPLOADS_DIR)) {
+        fs.mkdirSync(TEMP_FALLBACK_UPLOADS_DIR, { recursive: true });
+      }
+      const localFilePath = path.join(TEMP_FALLBACK_UPLOADS_DIR, `${fileKey}_${slug}`);
+      fs.writeFileSync(localFilePath, req.file.buffer);
       remoteUrl = `local://${localFilePath}`;
+    } else {
+      remoteUrl = remoteUrl.replace(/^https?:\/\/filestore\.pro-talk\.ru\//i, 'https://file.pro-talk.ru/tgf/');
     }
 
-    // Сохранение в BD ProTalk с правильным именем, уникальным slug и папкой
-    await runSql(
-      `INSERT INTO file_storage (file_key, name, slug, original_url, mime_type, file_size, folder_id)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
-      [
-        fileKey,
-        fileName,
-        slug,
-        remoteUrl,
-        mimeType,
-        req.file.size,
-        effectiveFolderId
-      ]
-    );
+    const sizeBytes = req.file.size || req.file.buffer.length || 0;
+    const sizeFormatted = sizeBytes < 1024 ? `${sizeBytes} B` : sizeBytes < 1048576 ? `${(sizeBytes / 1024).toFixed(1)} KB` : `${(sizeBytes / 1048576).toFixed(2)} MB`;
 
-    saveDb();
+    let created = remoteUrl.startsWith('http') ? await findExistingFileByUrl(remoteUrl) : null;
+    if (!created?.id) {
+      await insertFileRowSafely(
+        `INSERT INTO file_storage (id, file_key, name, filename, slug, url, original_url, mime_type, file_size, size_bytes, size_formatted, preserve_alpha, folder_id)
+         VALUES (nextval('file_storage_id_seq'), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, true, ?)
+         ON CONFLICT (url) DO UPDATE SET updated_at = CURRENT_TIMESTAMP`,
+        [
+          fileKey,
+          fileName,
+          fileName,
+          slug,
+          remoteUrl,
+          remoteUrl,
+          mimeType,
+          sizeBytes,
+          sizeBytes,
+          sizeFormatted,
+          effectiveFolderId
+        ]
+      );
 
-    const created = await getOne('SELECT * FROM file_storage WHERE file_key = ?', [fileKey]);
+      saveDb();
+      created = await getOne('SELECT * FROM file_storage WHERE file_key = ? OR url = ? LIMIT 1', [fileKey, remoteUrl]);
+    }
+
+    const resolvedSlug = created?.slug || slug;
     const origin = getOrigin(req);
     const enriched = {
       ...created,
-      slug,
+      slug: resolvedSlug,
       direct_url: remoteUrl,
-      proxy_url: `/file/${created.id}/${slug}`,
-      short_url: `/file/${created.id}/${slug}`,
-      short_key_url: `/file/${created.file_key}/${slug}`,
-      full_url: `${origin}/file/${created.id}/${slug}`,
-      full_key_url: `${origin}/file/${created.file_key}/${slug}`
+      proxy_url: `/file/${created.id}/${resolvedSlug}`,
+      short_url: `/file/${created.id}/${resolvedSlug}`,
+      short_key_url: `/file/${created.file_key}/${resolvedSlug}`,
+      full_url: `${origin}/file/${created.id}/${resolvedSlug}`,
+      full_key_url: `${origin}/file/${created.file_key}/${resolvedSlug}`
     };
 
     res.json({ success: true, file: enriched });
@@ -427,38 +472,51 @@ router.post('/api/admin/files/upload-url', async (req: Request, res: Response) =
     if (!remoteUrl) {
       remoteUrl = url; // fallback to source URL
     }
+    remoteUrl = remoteUrl.replace(/^https?:\/\/filestore\.pro-talk\.ru\//i, 'https://file.pro-talk.ru/tgf/');
 
     const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
     let fileKey = '';
     for (let i = 0; i < 8; i++) fileKey += chars.charAt(Math.floor(Math.random() * chars.length));
 
-    await runSql(
-      `INSERT INTO file_storage (file_key, name, slug, original_url, mime_type, file_size, folder_id)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
-      [
-        fileKey,
-        detectedName,
-        slug,
-        remoteUrl,
-        contentType,
-        buffer.length,
-        effectiveFolderId
-      ]
-    );
+    const sizeBytes = buffer.length || 0;
+    const sizeFormatted = sizeBytes < 1024 ? `${sizeBytes} B` : sizeBytes < 1048576 ? `${(sizeBytes / 1024).toFixed(1)} KB` : `${(sizeBytes / 1048576).toFixed(2)} MB`;
 
-    saveDb();
+    let created = await findExistingFileByUrl(remoteUrl);
+    if (!created?.id) {
+      await insertFileRowSafely(
+        `INSERT INTO file_storage (id, file_key, name, filename, slug, url, original_url, mime_type, file_size, size_bytes, size_formatted, preserve_alpha, folder_id)
+         VALUES (nextval('file_storage_id_seq'), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, true, ?)
+         ON CONFLICT (url) DO UPDATE SET updated_at = CURRENT_TIMESTAMP`,
+        [
+          fileKey,
+          detectedName,
+          detectedName,
+          slug,
+          remoteUrl,
+          remoteUrl,
+          contentType,
+          sizeBytes,
+          sizeBytes,
+          sizeFormatted,
+          effectiveFolderId
+        ]
+      );
 
-    const created = await getOne('SELECT * FROM file_storage WHERE file_key = ?', [fileKey]);
+      saveDb();
+      created = await getOne('SELECT * FROM file_storage WHERE file_key = ? OR url = ? LIMIT 1', [fileKey, remoteUrl]);
+    }
+
+    const resolvedSlug = created?.slug || slug;
     const origin = getOrigin(req);
     const enriched = {
       ...created,
-      slug,
+      slug: resolvedSlug,
       direct_url: remoteUrl,
-      proxy_url: `/file/${created.id}/${slug}`,
-      short_url: `/file/${created.id}/${slug}`,
-      short_key_url: `/file/${created.file_key}/${slug}`,
-      full_url: `${origin}/file/${created.id}/${slug}`,
-      full_key_url: `${origin}/file/${created.file_key}/${slug}`
+      proxy_url: `/file/${created.id}/${resolvedSlug}`,
+      short_url: `/file/${created.id}/${resolvedSlug}`,
+      short_key_url: `/file/${created.file_key}/${resolvedSlug}`,
+      full_url: `${origin}/file/${created.id}/${resolvedSlug}`,
+      full_key_url: `${origin}/file/${created.file_key}/${resolvedSlug}`
     };
 
     res.json({ success: true, file: enriched });
@@ -480,25 +538,34 @@ router.post('/api/admin/files/register', async (req: Request, res: Response) => 
     let fileKey = '';
     for (let i = 0; i < 8; i++) fileKey += chars.charAt(Math.floor(Math.random() * chars.length));
 
-    await runSql(
-      `INSERT INTO file_storage (file_key, name, slug, original_url, mime_type, file_size, folder_id)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
-      [fileKey, fileName, slug, original_url, mime_type || 'image/png', file_size || 0, effectiveFolderId]
-    );
+    const normalizedOriginalUrl = String(original_url || '').replace(/^https?:\/\/filestore\.pro-talk\.ru\//i, 'https://file.pro-talk.ru/tgf/');
+    const sizeBytes = Number(file_size) || 0;
+    const sizeFormatted = sizeBytes < 1024 ? `${sizeBytes} B` : sizeBytes < 1048576 ? `${(sizeBytes / 1024).toFixed(1)} KB` : `${(sizeBytes / 1048576).toFixed(2)} MB`;
 
-    saveDb();
+    let created = await findExistingFileByUrl(normalizedOriginalUrl);
+    if (!created?.id) {
+      await insertFileRowSafely(
+        `INSERT INTO file_storage (id, file_key, name, filename, slug, url, original_url, mime_type, file_size, size_bytes, size_formatted, preserve_alpha, folder_id)
+         VALUES (nextval('file_storage_id_seq'), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, true, ?)
+         ON CONFLICT (url) DO UPDATE SET updated_at = CURRENT_TIMESTAMP`,
+        [fileKey, fileName, fileName, slug, normalizedOriginalUrl, normalizedOriginalUrl, mime_type || 'image/png', sizeBytes, sizeBytes, sizeFormatted, effectiveFolderId]
+      );
 
-    const created = await getOne('SELECT * FROM file_storage WHERE file_key = ?', [fileKey]);
+      saveDb();
+      created = await getOne('SELECT * FROM file_storage WHERE file_key = ? OR url = ? LIMIT 1', [fileKey, normalizedOriginalUrl]);
+    }
+
+    const resolvedSlug = created?.slug || slug;
     const origin = getOrigin(req);
     const enriched = {
       ...created,
-      slug,
+      slug: resolvedSlug,
       direct_url: original_url,
-      proxy_url: `/file/${created.id}/${slug}`,
-      short_url: `/file/${created.id}/${slug}`,
-      short_key_url: `/file/${created.file_key}/${slug}`,
-      full_url: `${origin}/file/${created.id}/${slug}`,
-      full_key_url: `${origin}/file/${created.file_key}/${slug}`
+      proxy_url: `/file/${created.id}/${resolvedSlug}`,
+      short_url: `/file/${created.id}/${resolvedSlug}`,
+      short_key_url: `/file/${created.file_key}/${resolvedSlug}`,
+      full_url: `${origin}/file/${created.id}/${resolvedSlug}`,
+      full_key_url: `${origin}/file/${created.file_key}/${resolvedSlug}`
     };
     res.json(enriched);
   } catch (err) {
@@ -537,18 +604,7 @@ router.post('/api/admin/files/:id/replace', upload.single('file'), async (req: R
     const mimeType = req.file.mimetype || 'application/octet-stream';
     const fileSize = req.file.size;
 
-    // Обновляем локальную копию в data/uploads
-    const uploadsDir = path.join(process.cwd(), 'data', 'uploads');
-    if (!fs.existsSync(uploadsDir)) {
-      fs.mkdirSync(uploadsDir, { recursive: true });
-    }
-    const localFileName = `${existingFile.file_key}_${existingSlug}`;
-    const localFilePath = path.join(uploadsDir, localFileName);
-    fs.writeFileSync(localFilePath, req.file.buffer);
-
-
-
-    // Загружаем новый файл в ProTalk через рабочий шлюз UPLOAD_URL
+    // Загружаем новый файл в ProTalk из памяти через шлюз UPLOAD_URL
     const formData = new FormData();
     const fileBlob = new Blob([req.file.buffer], { type: mimeType });
     formData.append('file', fileBlob, existingName);
@@ -591,19 +647,26 @@ router.post('/api/admin/files/:id/replace', upload.single('file'), async (req: R
       }
     }
 
-
-
-    // Если удаленное хранилище временно недоступно, используем локальный адрес
+    // Если удаленное хранилище временно недоступно, пишем только в системный temp
     if (!remoteUrl) {
+      if (!fs.existsSync(TEMP_FALLBACK_UPLOADS_DIR)) {
+        fs.mkdirSync(TEMP_FALLBACK_UPLOADS_DIR, { recursive: true });
+      }
+      const localFilePath = path.join(TEMP_FALLBACK_UPLOADS_DIR, `${existingFile.file_key}_${existingSlug}`);
+      fs.writeFileSync(localFilePath, req.file.buffer);
       remoteUrl = `local://${localFilePath}`;
+    } else {
+      remoteUrl = remoteUrl.replace(/^https?:\/\/filestore\.pro-talk\.ru\//i, 'https://file.pro-talk.ru/tgf/');
     }
 
-    // Обновляем запись в базе file_storage: сохраняем name и slug, меняем original_url, mime_type, file_size
+    const sizeFormatted = fileSize < 1024 ? `${fileSize} B` : fileSize < 1048576 ? `${(fileSize / 1024).toFixed(1)} KB` : `${(fileSize / 1048576).toFixed(2)} MB`;
+
+    // Обновляем запись в базе file_storage: сохраняем name и slug, меняем original_url, url, mime_type, file_size, size_bytes
     await runSql(
       `UPDATE file_storage 
-       SET original_url = ?, mime_type = ?, file_size = ?, updated_at = CURRENT_TIMESTAMP
+       SET url = ?, original_url = ?, mime_type = ?, file_size = ?, size_bytes = ?, size_formatted = ?, updated_at = CURRENT_TIMESTAMP
        WHERE id = ?`,
-      [remoteUrl, mimeType, fileSize, fileId]
+      [remoteUrl, remoteUrl, mimeType, fileSize, fileSize, sizeFormatted, fileId]
     );
 
     saveDb();

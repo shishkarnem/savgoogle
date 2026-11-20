@@ -25,7 +25,11 @@ interface ProTalkCountdownOverlayProps {
     | 'tz_recognition'
     | 'expert_matching'
     | 'estimate_generation'
+    | 'audit_submission'
     | string;
+  liveProgressPercent?: number;
+  liveStatusText?: string;
+  hideCancelButton?: boolean;
 }
 
 export const ProTalkCountdownOverlay: React.FC<ProTalkCountdownOverlayProps> = ({
@@ -41,6 +45,9 @@ export const ProTalkCountdownOverlay: React.FC<ProTalkCountdownOverlayProps> = (
   title = 'Формирование архитектуры ИИ-продавца',
   badgeText = 'Нейросетевой анализ SAV AI',
   stagesType = 'classification',
+  liveProgressPercent,
+  liveStatusText,
+  hideCancelButton = false,
 }) => {
   const maxSeconds = initialSeconds || rawMaxSeconds || 100;
   const [seconds, setSeconds] = useState(0);
@@ -74,9 +81,25 @@ export const ProTalkCountdownOverlay: React.FC<ProTalkCountdownOverlayProps> = (
     }
   }, [seconds, maxSeconds, onTimeout]);
 
-  const progressPercent = Math.min(100, Math.max(0, (seconds / maxSeconds) * 100));
+  const timeProgressPercent = Math.min(100, Math.max(0, (seconds / maxSeconds) * 100));
+  const progressPercent =
+    typeof liveProgressPercent === 'number' && !Number.isNaN(liveProgressPercent)
+      ? Math.min(100, Math.max(timeProgressPercent, liveProgressPercent))
+      : timeProgressPercent;
 
   const getStageDescription = () => {
+    if (liveStatusText && liveStatusText.trim()) {
+      return liveStatusText.trim();
+    }
+
+    if (stagesType === 'audit_submission') {
+      if (seconds <= 3) return 'Инициализация нейросферы и сбор данных вашей заявки...';
+      if (seconds <= 8) return 'Формирование коммерческого предложения и ТЗ в формате PDF...';
+      if (seconds <= 14) return 'Сохранение документов и концепции в облако SAV AI...';
+      if (seconds <= 22) return 'Отправка заявки и материалов ведущему архитектору в Telegram...';
+      return 'Фиксация обращения в CRM и подтверждение регистрации...';
+    }
+
     if (stagesType === 'expert_matching') {
       if (seconds <= 10) return `Анализ профиля проекта компании «${companyName || 'клиента'}»...`;
       if (seconds <= 22) return `Поиск профильного куратора по направлению «${department || 'отдел'}»...`;
@@ -138,7 +161,7 @@ export const ProTalkCountdownOverlay: React.FC<ProTalkCountdownOverlayProps> = (
   const overlayContent = (
     <div
       id="protalk-countdown-overlay-portal"
-      className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-transparent select-none overflow-y-auto pointer-events-auto"
+      className="fixed inset-0 z-[130] flex items-center justify-center p-4 bg-transparent select-none overflow-y-auto pointer-events-auto"
     >
       <motion.div
         initial={{ opacity: 0, scale: 0.94, y: 12 }}
@@ -162,14 +185,16 @@ export const ProTalkCountdownOverlay: React.FC<ProTalkCountdownOverlayProps> = (
         <div className="absolute -bottom-20 -right-20 w-48 h-48 bg-amber-400/15 rounded-full blur-3xl pointer-events-none" />
 
         {/* Top-Right Quick Cancel Button */}
-        <button
-          type="button"
-          onClick={handleCancelClick}
-          className="absolute top-4 right-4 z-20 p-2 rounded-full border border-white/20 bg-black/60 hover:bg-white/10 text-white/70 hover:text-white transition-all cursor-pointer shadow-md"
-          title="Отменить и вернуться назад"
-        >
-          <X className="w-4 h-4" />
-        </button>
+        {!hideCancelButton && (
+          <button
+            type="button"
+            onClick={handleCancelClick}
+            className="absolute top-4 right-4 z-20 p-2 rounded-full border border-white/20 bg-black/60 hover:bg-white/10 text-white/70 hover:text-white transition-all cursor-pointer shadow-md"
+            title="Отменить и вернуться назад"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        )}
 
         {/* Header */}
         <div className="mb-4 relative z-10">
@@ -269,16 +294,18 @@ export const ProTalkCountdownOverlay: React.FC<ProTalkCountdownOverlayProps> = (
         )}
 
         {/* Cancel / Back Button */}
-        <div className="mt-5 pt-3 border-t border-amber-400/20 flex justify-center relative z-10">
-          <button
-            type="button"
-            onClick={handleCancelClick}
-            className="inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-xl border border-amber-400/30 bg-gradient-to-r from-white/10 via-white/5 to-white/10 hover:from-white/15 hover:to-white/20 backdrop-blur-xl text-white text-sm font-medium transition-all shadow-[0_4px_14px_rgba(0,0,0,0.5)] active:scale-95 cursor-pointer"
-          >
-            <ArrowLeft className="w-4 h-4 text-amber-300" />
-            <span>Отменить и вернуться назад</span>
-          </button>
-        </div>
+        {!hideCancelButton && (
+          <div className="mt-5 pt-3 border-t border-amber-400/20 flex justify-center relative z-10">
+            <button
+              type="button"
+              onClick={handleCancelClick}
+              className="inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-xl border border-amber-400/30 bg-gradient-to-r from-white/10 via-white/5 to-white/10 hover:from-white/15 hover:to-white/20 backdrop-blur-xl text-white text-sm font-medium transition-all shadow-[0_4px_14px_rgba(0,0,0,0.5)] active:scale-95 cursor-pointer"
+            >
+              <ArrowLeft className="w-4 h-4 text-amber-300" />
+              <span>Отменить и вернуться назад</span>
+            </button>
+          </div>
+        )}
       </motion.div>
     </div>
   );

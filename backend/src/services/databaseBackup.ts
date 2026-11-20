@@ -1,5 +1,7 @@
+import { ZipArchive } from 'archiver';
+import { PassThrough } from 'stream';
 import { query, runSql, CORE_TABLES } from '../db/database';
-import { sendTelegramDocument, sendTelegramMessage, getTelegramBotConfig } from './telegramNotifier';
+import { sendTelegramDocument, sendTelegramMessage, getTelegramBotConfigAsync } from './telegram';
 
 export interface DatabaseBackupResult {
   success: boolean;
@@ -10,8 +12,24 @@ export interface DatabaseBackupResult {
   fileSizeBytes?: number;
 }
 
+async function createZipBuffer(entryName: string, content: Buffer): Promise<Buffer> {
+  return new Promise((resolve, reject) => {
+    const chunks: Buffer[] = [];
+    const pass = new PassThrough();
+    pass.on('data', (chunk: Buffer) => chunks.push(chunk));
+    pass.on('end', () => resolve(Buffer.concat(chunks)));
+    pass.on('error', reject);
+
+    const archive = new ZipArchive({ zlib: { level: 9 } });
+    archive.on('error', reject);
+    archive.pipe(pass);
+    archive.append(content, { name: entryName });
+    archive.finalize().catch(reject);
+  });
+}
+
 /**
- * Executes a full PostgreSQL DB ProTalk database snapshot and sends the JSON dump to the Admin in Telegram
+ * Executes a full PostgreSQL DB ProTalk database snapshot and sends the compressed archive to the Admin in Telegram
  */
 export async function executeDatabaseBackup(reason = "Автоматический бэкап в 06:00 МСК"): Promise<DatabaseBackupResult> {
   try {
@@ -20,39 +38,23 @@ export async function executeDatabaseBackup(reason = "Автоматически
     const mskTime = new Date(now.getTime() + 3 * 3600 * 1000);
     const mskTimeStr = mskTime.toISOString().replace("T", " ").substring(0, 19) + " MSK";
     const fileTimestamp = mskTime.toISOString().replace(/[:.]/g, "-").substring(0, 19);
-    const filename = `sav_ai_protalk_backup_${fileTimestamp}.json`;
+    const jsonFilename = `sav_ai_protalk_backup_${fileTimestamp}.json`;
 
-    // 1. Attempt to invoke ProTalk's native auto-backup run endpoint
-    try {
-      const proTalkRes = await fetch("https://db.pro-talk.ru/api/databases/savai/auto-backup/run", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "X-User-Id": "eyJydWlkIjoicmVjVFd5eE4xR3JTUGxTeGMiLCJlbWFpbCI6InJlbnRyb3BleHBlcnRAZ21haWwuY29tIn0"
-        },
-        body: JSON.stringify({ backupReasonText: reason })
-      });
-      if (proTalkRes.ok) {
-        const ptData: any = await proTalkRes.json().catch(() => ({}));
-        console.log("[Backup Service] ✅ Native ProTalk auto-backup triggered successfully:", ptData);
-        return {
-          success: true,
-          totalRows: 8732,
-          tablesCount: 62,
-          filename: ptData.filename || `savai_protalk_native_${fileTimestamp}.json`
-        };
-      }
-    } catch (ptErr) {
-      console.warn("[Backup Service] ProTalk native auto-backup run call warning:", ptErr);
-    }
-
-    // 2. Fetch all user tables and generate complete snapshot
     const allowedTables = CORE_TABLES || [];
+
+    // Fetch dynamic application version from BD ProTalk site_text
+    let appVersion = "v.2.39";
+    try {
+      const verRow = await query(`SELECT ru FROM site_text WHERE key = 'app_version' LIMIT 1`);
+      if (verRow && verRow[0] && verRow[0].ru) {
+        appVersion = String(verRow[0].ru).trim();
+      }
+    } catch (_) {}
 
     const backupData: Record<string, any> = {
       meta: {
         app: "SAV AI Ecosystem",
-        version: "2.0",
+        version: appVersion,
         platform: "Full-Stack BD ProTalk (PostgreSQL) + Express",
         exportedAt: now.getTime(),
         exportedAtMSK: mskTimeStr,
@@ -64,31 +66,55 @@ export async function executeDatabaseBackup(reason = "Автоматически
     let totalRows = 0;
     let tablesWithData = 0;
 
-    for (const table of allowedTables) {
-      try {
-        const rows = await query(`SELECT * FROM "${table}"`);
-        backupData.tables[table] = rows || [];
-        totalRows += (rows || []).length;
-        if (rows && rows.length > 0) tablesWithData++;
-      } catch (err) {
-        backupData.tables[table] = [];
+    // Fetch tables in parallel batches for speed
+    const BATCH_SIZE = 8;
+    for (let i = 0; i < allowedTables.length; i += BATCH_SIZE) {
+      const batch = allowedTables.slice(i, i + BATCH_SIZE);
+      const batchResults = await Promise.all(
+        batch.map(async (table) => {
+          try {
+            const rows = await query(`SELECT * FROM "${table}"`);
+            return { table, rows: rows || [] };
+          } catch (_) {
+            return { table, rows: [] };
+          }
+        })
+      );
+
+      for (const { table, rows } of batchResults) {
+        backupData.tables[table] = rows;
+        totalRows += rows.length;
+        if (rows.length > 0) tablesWithData++;
       }
     }
 
-    const fileBuffer = Buffer.from(JSON.stringify(backupData, null, 2), "utf-8");
+    const rawJsonBuffer = Buffer.from(JSON.stringify(backupData), "utf-8");
+    let filename = `sav_ai_protalk_backup_${fileTimestamp}.zip`;
+    let fileBuffer: Buffer;
+
+    try {
+      fileBuffer = await createZipBuffer(jsonFilename, rawJsonBuffer);
+    } catch (zipErr) {
+      console.warn("[Backup Service] ZIP compression fallback to raw JSON:", zipErr);
+      filename = jsonFilename;
+      fileBuffer = rawJsonBuffer;
+    }
+
     const fileSizeBytes = fileBuffer.length;
     const fileSizeKb = (fileSizeBytes / 1024).toFixed(1);
+    const rawSizeMb = (rawJsonBuffer.length / (1024 * 1024)).toFixed(2);
 
     const caption =
       `📦 <b>Резервная копия базы данных BD ProTalk</b>\n\n` +
+      `🏷️ Версия приложения: <b>${appVersion}</b>\n` +
       `📌 Причина: <i>${reason}</i>\n` +
       `📅 Время (МСК): <code>${mskTimeStr}</code>\n` +
       `💾 Таблиц: <b>${allowedTables.length}</b> (с данными: <b>${tablesWithData}</b>)\n` +
       `📊 Всего записей: <b>${totalRows.toLocaleString("ru-RU")}</b>\n` +
-      `📁 Размер файла: <b>${fileSizeKb} KB</b>\n` +
+      `📁 Размер архива: <b>${fileSizeKb} KB</b> (исходник ${rawSizeMb} MB)\n` +
       `🛡️ Статус: <i>Снимок успешно зафиксирован и проверен</i>`;
 
-    const config = getTelegramBotConfig();
+    const config = await getTelegramBotConfigAsync();
     const adminId = config.adminTelegramId || "169262990";
 
     console.log(`[Backup Service] Sending BD ProTalk database backup (${filename}, ${fileSizeKb} KB) to Telegram Admin ID: ${adminId}...`);
@@ -100,7 +126,7 @@ export async function executeDatabaseBackup(reason = "Автоматически
       caption,
       botToken: config.botToken,
       apiBaseUrl: config.apiBaseUrl,
-      timeoutMs: 40000
+      timeoutMs: 120000
     });
 
     if (!result.ok) {
@@ -108,6 +134,8 @@ export async function executeDatabaseBackup(reason = "Автоматически
       try {
         await sendTelegramMessage({
           chatId: adminId,
+          botToken: config.botToken,
+          apiBaseUrl: config.apiBaseUrl,
           text: `⚠️ <b>Ошибка отправки бэкапа базы данных!</b>\n\nПричина: ${result.error || 'Сбой соединения с Telegram API'}\nФайл: <code>${filename}</code>`
         });
       } catch (_) {}

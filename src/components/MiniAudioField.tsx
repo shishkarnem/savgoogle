@@ -118,7 +118,7 @@ export const MiniAudioField: React.FC<MiniAudioFieldProps> = ({
           required={required}
           placeholder={isRecording ? 'Слушаю вас...' : placeholder}
           disabled={disabled || isRecording}
-          className="flex-1 bg-transparent text-sm sm:text-base text-white placeholder-amber-200/50 focus:outline-none border-0 ring-0 p-0 font-sans resize-y min-h-[50px]"
+          className="flex-1 min-w-0 bg-transparent text-sm sm:text-base text-white placeholder-amber-200/50 focus:outline-none border-0 ring-0 p-0 font-sans resize-y min-h-[50px]"
         />
       ) : (
         <input
@@ -131,7 +131,7 @@ export const MiniAudioField: React.FC<MiniAudioFieldProps> = ({
           onKeyDown={(e) => e.key === 'Enter' && onEnter && onEnter()}
           placeholder={isRecording ? 'Слушаю вас...' : placeholder}
           disabled={disabled || isRecording}
-          className="flex-1 bg-transparent text-sm sm:text-base text-white placeholder-amber-200/50 focus:outline-none border-0 ring-0 p-0 font-sans"
+          className="flex-1 min-w-0 bg-transparent text-sm sm:text-base text-white placeholder-amber-200/50 focus:outline-none border-0 ring-0 p-0 font-sans"
         />
       )}
 

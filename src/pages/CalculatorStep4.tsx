@@ -64,7 +64,7 @@ const CalculatorStep4: React.FC = () => {
           <div className="steam-fade space-y-5 w-full">
             <div className="flex justify-between items-center border-b border-foreground/10 pb-3 mb-6">
               <h2 className="text-xl md:text-4xl text-primary">Калькулятор Замены</h2>
-              <button onClick={() => navigate('/')} className="text-primary underline text-xs md:text-base opacity-70 hover:opacity-100 transition-opacity">
+              <button onClick={() => navigate('/')} className="text-primary underline text-sm md:text-base opacity-70 hover:opacity-100 transition-opacity">
                 Вернуться
               </button>
             </div>
@@ -73,7 +73,7 @@ const CalculatorStep4: React.FC = () => {
               <Rivets />
               
               <div className="mb-6">
-                <div className="flex justify-between text-xs text-muted-foreground mb-2">
+                <div className="flex justify-between text-sm text-muted-foreground mb-2">
                   <span>Шаг 4 из 8</span>
                   <span>50%</span>
                 </div>
@@ -112,7 +112,7 @@ const CalculatorStep4: React.FC = () => {
                   href="https://docs.google.com/spreadsheets/d/1ZLx0ohpR2TzuDxYeJITJP8GJ2BmzDC-_bR_bNEDlfzE/edit?usp=sharing"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-primary underline text-xs hover:opacity-80"
+                  className="text-primary underline text-sm hover:opacity-80"
                 >
                   📊 Таблица средних зарплат по городам
                 </a>

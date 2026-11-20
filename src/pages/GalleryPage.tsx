@@ -35,6 +35,7 @@ import {
 } from '@/services/FileUploadService';
 import { toast } from 'sonner';
 import Header from '@/components/Header';
+import { LiquidConfirmDialog } from '@/components/common/LiquidConfirmDialog';
 
 export const GalleryPage: React.FC = () => {
   const [files, setFiles] = useState<FileRecord[]>([]);
@@ -58,6 +59,11 @@ export const GalleryPage: React.FC = () => {
 
   // Card file replacement
   const [replacingFileId, setReplacingFileId] = useState<number | null>(null);
+  const [confirmTarget, setConfirmTarget] = useState<
+    | { type: 'folder'; id: number }
+    | { type: 'file'; id: number; name: string }
+    | null
+  >(null);
   const cardReplaceInputRef = useRef<HTMLInputElement>(null);
   const [targetReplaceId, setTargetReplaceId] = useState<number | null>(null);
 
@@ -169,9 +175,12 @@ export const GalleryPage: React.FC = () => {
     }
   };
 
-  const handleDeleteFolder = async (folderId: number, e: React.MouseEvent) => {
+  const handleDeleteFolder = (folderId: number, e: React.MouseEvent) => {
     e.stopPropagation();
-    if (!confirm('Удалить папку? Файлы останутся в общем хранилище.')) return;
+    setConfirmTarget({ type: 'folder', id: folderId });
+  };
+
+  const executeDeleteFolder = async (folderId: number) => {
 
     try {
       const res = await fetch(`/api/admin/file-folders/${folderId}`, {
@@ -286,7 +295,7 @@ export const GalleryPage: React.FC = () => {
   const runPlaceholderTest = () => {
     const fileMap: Record<string, string> = {};
     files.forEach(f => {
-      fileMap[f.file_key] = `${window.location.origin}/file/${f.id}`;
+      fileMap[f.file_key] = f.original_url || `${window.location.origin}/file/${f.id}`;
     });
     const service = getUploadService();
     const result = service.replaceKeysWithUrls(testText, fileMap);
@@ -377,7 +386,7 @@ export const GalleryPage: React.FC = () => {
                   <Layers className="w-4 h-4 text-amber-300" />
                   <span>Все файлы</span>
                 </div>
-                <span className="text-xs px-2 py-0.5 rounded-lg border border-white/10 text-white/60">
+                <span className="text-sm px-2 py-0.5 rounded-lg border border-white/10 text-white/60">
                   {files.length}
                 </span>
               </button>
@@ -411,7 +420,7 @@ export const GalleryPage: React.FC = () => {
                     <span className="truncate">{folder.name}</span>
                   </div>
                   <div className="flex items-center gap-1.5 shrink-0">
-                    <span className="text-xs px-2 py-0.5 rounded-lg border border-white/10 text-white/60">
+                    <span className="text-sm px-2 py-0.5 rounded-lg border border-white/10 text-white/60">
                       {folder.file_count || 0}
                     </span>
                     <button
@@ -517,8 +526,9 @@ export const GalleryPage: React.FC = () => {
                           </div>
                         ) : isImage ? (
                           <img
-                            src={shortRelUrl}
+                            src={file.original_url || shortRelUrl}
                             alt={file.name}
+                            referrerPolicy="no-referrer"
                             className="max-h-full max-w-full object-contain group-hover:scale-105 transition-transform duration-300 drop-shadow-md"
                             loading="lazy"
                           />
@@ -593,9 +603,9 @@ export const GalleryPage: React.FC = () => {
                       <div className="pt-2 border-t border-amber-400/20 flex items-center justify-between gap-2">
                         <button
                           type="button"
-                          onClick={() => copyText(shortUrl, 'Короткая ссылка')}
+                          onClick={() => copyText(file.original_url || shortUrl, 'Прямая ссылка')}
                           className="flex-1 flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-xl liquid-bubble-secondary text-white text-sm font-medium transition-all"
-                          title="Скопировать ссылку /file/:id"
+                          title="Скопировать прямую ссылку"
                         >
                           <Copy className="w-3.5 h-3.5 text-amber-300" />
                           <span>Копировать URL</span>
@@ -627,15 +637,11 @@ export const GalleryPage: React.FC = () => {
 
                         <button
                           type="button"
-                          onClick={() => {
-                            if (confirm(`Удалить "${file.name}"?`)) {
-                              handleDeleteFile(file.id);
-                            }
-                          }}
+                          onClick={() => setConfirmTarget({ type: 'file', id: file.id, name: file.name })}
                           className="p-2 rounded-xl liquid-bubble-secondary text-white/70 hover:text-white transition-all"
                           title="Удалить"
                         >
-                          <Trash2 className="w-3.5 h-3.5 text-amber-300" />
+                          <Trash2 className="w-4 h-4 text-amber-300" />
                         </button>
                       </div>
 
@@ -662,7 +668,7 @@ export const GalleryPage: React.FC = () => {
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-2">
-              <label className="text-xs text-white/60 font-medium">Исходный текст с плейсхолдерами:</label>
+              <label className="text-sm text-white/60 font-medium">Исходный текст с плейсхолдерами:</label>
               <textarea
                 value={testText}
                 onChange={(e) => setTestText(e.target.value)}
@@ -671,7 +677,7 @@ export const GalleryPage: React.FC = () => {
             </div>
 
             <div className="space-y-2">
-              <label className="text-xs text-white/60 font-medium">Результат с реальными ссылками:</label>
+              <label className="text-sm text-white/60 font-medium">Результат с реальными ссылками:</label>
               <textarea
                 readOnly
                 value={convertedText || 'Нажмите кнопку ниже для выполнения авто-подстановки...'}
@@ -814,11 +820,11 @@ export const GalleryPage: React.FC = () => {
               type="text"
               value={tokenInput}
               onChange={(e) => setTokenInput(e.target.value)}
-              className="w-full px-4 py-3 rounded-2xl bg-black/60 border border-amber-400/30 text-white font-mono text-xs outline-none focus:border-amber-300 transition-all"
+              className="w-full px-4 py-3 rounded-2xl bg-black/60 border border-amber-400/30 text-white font-mono text-sm outline-none focus:border-amber-300 transition-all"
             />
           </div>
 
-          <div className="p-3.5 rounded-2xl border border-amber-400/20 bg-black/60 text-xs text-white/70 space-y-1">
+          <div className="p-3.5 rounded-2xl border border-amber-400/20 bg-black/60 text-sm text-white/70 space-y-1">
             <p>• По умолчанию используется сервисный токен SAV AI.</p>
             <p>• Сохраняется локально в памяти вашего браузера.</p>
           </div>
@@ -827,7 +833,7 @@ export const GalleryPage: React.FC = () => {
             <button
               type="button"
               onClick={() => setTokenInput(DEFAULT_TOKEN)}
-              className="px-4 py-2.5 rounded-2xl liquid-bubble-secondary text-white/80 hover:text-white text-xs transition-all"
+              className="px-4 py-2.5 rounded-2xl liquid-bubble-secondary text-white/80 hover:text-white text-sm transition-all"
             >
               Сбросить по умолчанию
             </button>
@@ -858,6 +864,25 @@ export const GalleryPage: React.FC = () => {
           <p>© {new Date().getFullYear()} SAV AI • Медиа-хранилище и галерея файлов</p>
         </div>
       </footer>
+
+      <LiquidConfirmDialog
+        open={Boolean(confirmTarget)}
+        title={confirmTarget?.type === 'folder' ? 'Удаление папки' : 'Удаление файла'}
+        message={
+          confirmTarget?.type === 'folder'
+            ? 'Удалить папку? Файлы останутся в общем хранилище.'
+            : `Удалить "${confirmTarget?.name || ''}" из медиа-хранилища?`
+        }
+        confirmLabel="Удалить"
+        onConfirm={async () => {
+          const t = confirmTarget;
+          setConfirmTarget(null);
+          if (!t) return;
+          if (t.type === 'folder') await executeDeleteFolder(t.id);
+          else await handleDeleteFile(t.id);
+        }}
+        onCancel={() => setConfirmTarget(null)}
+      />
     </div>
   );
 };

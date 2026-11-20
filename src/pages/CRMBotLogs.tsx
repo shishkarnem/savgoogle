@@ -100,10 +100,10 @@ const CRMBotLogs: React.FC = () => {
             </Select>
           </div>
           <div className="flex items-center gap-1.5 ml-2">
-            <span className="text-[10px] text-muted-foreground whitespace-nowrap">Строк:</span>
+            <span className="text-sm text-muted-foreground whitespace-nowrap">Строк:</span>
             {PAGE_SIZE_OPTIONS.map(size => (
               <button key={size} onClick={() => { setPageSize(size); setCurrentPage(1); }}
-                className={`text-[10px] px-1.5 py-0.5 rounded border ${pageSize === size ? 'bg-primary/20 border-primary/40 text-primary' : 'border-border text-muted-foreground hover:text-foreground'}`}>
+                className={`text-sm px-1.5 py-0.5 rounded border ${pageSize === size ? 'bg-primary/20 border-primary/40 text-primary' : 'border-border text-muted-foreground hover:text-foreground'}`}>
                 {size === -1 ? 'Все' : size}
               </button>
             ))}
@@ -133,25 +133,25 @@ const CRMBotLogs: React.FC = () => {
               <TableBody>
                 {paginated.map(log => (
                   <TableRow key={log.id} className={log.function_error ? 'bg-destructive/5' : ''}>
-                    <TableCell className="text-xs whitespace-nowrap">
+                    <TableCell className="text-sm whitespace-nowrap">
                       {log.created_at ? format(new Date(log.created_at), 'dd.MM.yy HH:mm:ss', { locale: ru }) : '—'}
                     </TableCell>
                     <TableCell className="text-sm truncate max-w-[120px]">{log.fio || '—'}</TableCell>
-                    <TableCell className="text-xs font-mono">{log.telegram_id || '—'}</TableCell>
+                    <TableCell className="text-sm font-mono">{log.telegram_id || '—'}</TableCell>
                     <TableCell>
-                      {log.status ? <Badge variant="outline" className="text-xs">{log.status}</Badge> : '—'}
+                      {log.status ? <Badge variant="outline" className="text-sm">{log.status}</Badge> : '—'}
                     </TableCell>
-                    <TableCell className="text-xs">{log.llm || '—'}</TableCell>
-                    <TableCell className="text-xs max-w-[250px]">
+                    <TableCell className="text-sm">{log.llm || '—'}</TableCell>
+                    <TableCell className="text-sm max-w-[250px]">
                       <div className="truncate" title={log.user_message}>{log.user_message?.slice(0, 100) || log.message_user_text?.slice(0, 100) || '—'}</div>
                     </TableCell>
-                    <TableCell className="text-xs max-w-[250px]">
+                    <TableCell className="text-sm max-w-[250px]">
                       <div className="truncate" title={log.bot_reply}>{log.bot_reply?.slice(0, 100) || log.message_ai_text?.slice(0, 100) || '—'}</div>
                     </TableCell>
-                    <TableCell className="text-xs text-center">{log.tokens_total || '—'}</TableCell>
-                    <TableCell className="text-xs max-w-[150px] truncate">{log.choose_expert || '—'}</TableCell>
-                    <TableCell className="text-xs max-w-[150px] truncate">{log.partner_name || '—'}</TableCell>
-                    <TableCell className="text-xs text-destructive max-w-[120px] truncate">
+                    <TableCell className="text-sm text-center">{log.tokens_total || '—'}</TableCell>
+                    <TableCell className="text-sm max-w-[150px] truncate">{log.choose_expert || '—'}</TableCell>
+                    <TableCell className="text-sm max-w-[150px] truncate">{log.partner_name || '—'}</TableCell>
+                    <TableCell className="text-sm text-destructive max-w-[120px] truncate">
                       {log.function_error || log.error_id || '—'}
                     </TableCell>
                   </TableRow>
