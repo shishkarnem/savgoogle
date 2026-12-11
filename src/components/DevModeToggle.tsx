@@ -11,8 +11,10 @@ const isLovablePreview = typeof window !== 'undefined' && (
 // Get dev mode from localStorage
 const getDevMode = (): boolean => {
   if (typeof window === 'undefined') return false;
-  const stored = localStorage.getItem('sav-dev-mode');
-  if (stored !== null) return stored === 'true';
+  try {
+    const stored = localStorage.getItem('sav-dev-mode');
+    if (stored !== null) return stored === 'true';
+  } catch {}
   return isLovablePreview;
 };
 
@@ -21,15 +23,19 @@ export const DevModeToggle: React.FC = () => {
 
   // Initialize localStorage if not set
   useEffect(() => {
-    if (isLovablePreview && localStorage.getItem('sav-dev-mode') === null) {
-      localStorage.setItem('sav-dev-mode', 'true');
-      setIsDevMode(true);
-    }
+    try {
+      if (isLovablePreview && localStorage.getItem('sav-dev-mode') === null) {
+        localStorage.setItem('sav-dev-mode', 'true');
+        setIsDevMode(true);
+      }
+    } catch {}
   }, []);
 
   const handleToggle = () => {
     const newValue = !isDevMode;
-    localStorage.setItem('sav-dev-mode', String(newValue));
+    try {
+      localStorage.setItem('sav-dev-mode', String(newValue));
+    } catch {}
     setIsDevMode(newValue);
     // Reload to apply changes
     window.location.reload();

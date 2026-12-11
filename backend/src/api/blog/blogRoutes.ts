@@ -6,6 +6,22 @@ import { buildFunction621ImagePrompt, generateComprehensiveArticleContent } from
 import { notifyIndexNow } from '../../services/seo/seoFeeds';
 import { DIRECT_OG_IMAGE_URL } from '../../services/seo/seoHelpers';
 import { requireAdminAuth } from '../../utils/adminAuth';
+import {
+  deleteChannelWebhook,
+  getChannelSyncLogs,
+  getChannelWebhookStatus,
+  getRecentSyncedChannelPosts,
+  pullPendingChannelUpdates,
+  registerChannelWebhook,
+  saveChannelSyncConfig
+} from './channelBlogSyncService';
+import {
+  createBlogTelegramChannel,
+  deleteBlogTelegramChannel,
+  listBlogTelegramChannels,
+  updateBlogTelegramChannel,
+  verifyBlogTelegramChannel
+} from './channelSourcesService';
 
 const router = express.Router();
 
@@ -13,6 +29,60 @@ const blogPublicCache = new Map<string, { data: any; expiresAt: number }>();
 const BLOG_CACHE_TTL_MS = 30000;
 function clearBlogCache() {
   blogPublicCache.clear();
+}
+(globalThis as any).__savClearBlogCache = clearBlogCache;
+
+export function isVideoUrl(url?: string | null): boolean {
+  return typeof url === 'string' && /\.(mp4|webm|mov|m4v)(\?|#|$)/i.test(url.trim());
+}
+
+export function extractCoverVideoFromMarkdown(markdown?: string | null): {
+  cover_video_url: string | null;
+  cover_video_poster_url: string | null;
+} {
+  if (!markdown || typeof markdown !== 'string') {
+    return { cover_video_url: null, cover_video_poster_url: null };
+  }
+  const videoBlockMatch = markdown.match(/```tg-video\s*\n([\s\S]*?)\n```/);
+  if (videoBlockMatch?.[1]) {
+    try {
+      const parsed = JSON.parse(videoBlockMatch[1].trim());
+      if (parsed?.url && !parsed?.tooLarge) {
+        return {
+          cover_video_url: String(parsed.url),
+          cover_video_poster_url: null
+        };
+      }
+    } catch {}
+  }
+  const galleryMatches = markdown.matchAll(/```tg-gallery\s*\n([\s\S]*?)\n```/g);
+  for (const m of galleryMatches) {
+    if (!m[1]) continue;
+    try {
+      const items = JSON.parse(m[1].trim());
+      if (Array.isArray(items)) {
+        const vid = items.find((it: any) => it?.type === 'video' && it?.url && !it?.tooLarge);
+        if (vid) {
+          return {
+            cover_video_url: String(vid.url),
+            cover_video_poster_url: null
+          };
+        }
+      }
+    } catch {}
+  }
+  return { cover_video_url: null, cover_video_poster_url: null };
+}
+
+export function resolveArticleVideoCover(row: any): {
+  cover_video_url: string | null;
+  cover_video_poster_url: string | null;
+} {
+  const directCover = typeof row?.cover_image_url === 'string' ? row.cover_image_url.trim() : '';
+  if (isVideoUrl(directCover)) {
+    return { cover_video_url: directCover, cover_video_poster_url: null };
+  }
+  return extractCoverVideoFromMarkdown(row?.content_markdown);
 }
 
 export function slugify(text: string): string {
@@ -45,7 +115,7 @@ router.get('/articles', async (req, res) => {
     }
 
     let query = `
-      SELECT id, slug, title, excerpt, cover_image_url, category,
+      SELECT id, slug, title, excerpt, cover_image_url, content_markdown, category,
              read_time_minutes, author_name, author_role, seo_title,
              views_count, is_published, created_at, updated_at
       FROM blog_articles
@@ -70,12 +140,19 @@ router.get('/articles', async (req, res) => {
       executeProTalkQuery(`SELECT DISTINCT category FROM blog_articles WHERE is_published = TRUE AND category IS NOT NULL`)
     ]);
     const categories = ['все', ...catRows.map((r: any) => r.category).filter(Boolean)];
+    const enrichedArticles = (articles || []).map((row: any) => {
+      const { content_markdown, ...rest } = row;
+      return {
+        ...rest,
+        ...resolveArticleVideoCover(row)
+      };
+    });
 
     const payload = {
       success: true,
-      articles: articles || [],
+      articles: enrichedArticles,
       categories,
-      total: (articles || []).length
+      total: enrichedArticles.length
     };
     blogPublicCache.set(cacheKey, { data: payload, expiresAt: Date.now() + BLOG_CACHE_TTL_MS });
     res.json(payload);
@@ -110,7 +187,10 @@ router.get('/articles/:slug', async (req, res) => {
       return res.status(404).json({ success: false, error: 'Статья не найдена' });
     }
 
-    const article = rows[0];
+    const article = {
+      ...rows[0],
+      ...resolveArticleVideoCover(rows[0])
+    };
 
     // Increment views count asynchronously & fetch related
     executeProTalkRun(`
@@ -145,7 +225,11 @@ router.get(['/admin/articles', '/admin/all', '/articles/all'], requireAdminAuth,
     const rows = await executeProTalkQuery(`
       SELECT * FROM blog_articles ORDER BY created_at DESC
     `);
-    res.json({ success: true, articles: rows || [] });
+    const enrichedAdminArticles = (rows || []).map((row: any) => ({
+      ...row,
+      ...resolveArticleVideoCover(row)
+    }));
+    res.json({ success: true, articles: enrichedAdminArticles });
   } catch (err: any) {
     console.error('[Blog Admin Error] GET /admin/articles:', err);
     res.status(500).json({ success: false, error: err.message });
@@ -535,7 +619,9 @@ router.post(['/admin/telegram-notify', '/telegram-notify'], requireAdminAuth, as
     };
 
     // If article has cover image, send photo via sendTelegramMessage HTML photo preview trick
-    let photoUrl = article.cover_image_url;
+    let photoUrl = article.cover_image_url && !isVideoUrl(article.cover_image_url)
+      ? article.cover_image_url
+      : DIRECT_OG_IMAGE_URL;
     if (photoUrl && !photoUrl.startsWith('http')) {
       photoUrl = `https://${liveHost}${photoUrl.startsWith('/') ? '' : '/'}${photoUrl}`;
     }
@@ -558,6 +644,276 @@ router.post(['/admin/telegram-notify', '/telegram-notify'], requireAdminAuth, as
   } catch (err: any) {
     console.error('[Blog Admin Error] POST /admin/telegram-notify:', err);
     res.status(500).json({ success: false, error: err.message || 'Ошибка отправки в Telegram' });
+  }
+});
+
+// 10. Telegram Channel -> Blog Auto-Sync Admin Endpoints
+router.get('/admin/channel-sync', requireAdminAuth, async (_req, res) => {
+  try {
+    res.setHeader('Cache-Control', 'no-store');
+    const [status, recentPosts, syncLogs, channels] = await Promise.all([
+      getChannelWebhookStatus(),
+      getRecentSyncedChannelPosts(20),
+      getChannelSyncLogs(25),
+      listBlogTelegramChannels()
+    ]);
+    const rawToken = status.config.botToken || '';
+    const maskedToken =
+      rawToken.length > 12
+        ? `${rawToken.substring(0, 6)}••••••••${rawToken.substring(rawToken.length - 4)}`
+        : rawToken
+          ? '••••••••••••'
+          : '';
+
+    res.json({
+      success: true,
+      config: {
+        botUsername: status.config.botUsername,
+        syncMode: status.config.syncMode,
+        proxyType: status.config.proxyType,
+        apiBaseUrl: status.config.apiBaseUrl,
+        webhookDomain: status.config.webhookDomain,
+        channelFilter: status.config.channelFilter,
+        autoPublish: status.config.autoPublish,
+        defaultCategory: status.config.defaultCategory,
+        authorName: status.config.authorName,
+        authorRole: status.config.authorRole,
+        maxVideoSizeMb: status.config.maxVideoSizeMb,
+        lastSyncedChannel: status.config.lastSyncedChannel,
+        isTokenConfigured: Boolean(rawToken),
+        maskedToken,
+        webhookEndpointPath: '/api/v1/telegram/channel-webhook'
+      },
+      botInfo: status.botInfo,
+      botError: status.botError,
+      webhookInfo: status.webhookInfo,
+      webhookError: status.webhookError,
+      recentPosts,
+      syncLogs,
+      channels
+    });
+  } catch (err: any) {
+    console.error('[Blog Admin Error] GET /admin/channel-sync:', err);
+    res.status(500).json({ success: false, error: err.message || 'Ошибка загрузки настроек канала' });
+  }
+});
+
+router.post('/admin/channel-sync/config', requireAdminAuth, async (req, res) => {
+  try {
+    const {
+      botToken,
+      botUsername,
+      syncMode,
+      proxyType,
+      apiBaseUrl,
+      webhookDomain,
+      channelFilter,
+      autoPublish,
+      defaultCategory,
+      authorName,
+      authorRole,
+      applyWebhook
+    } = req.body || {};
+
+    const saved = await saveChannelSyncConfig({
+      botToken,
+      botUsername,
+      syncMode,
+      proxyType,
+      apiBaseUrl,
+      webhookDomain,
+      channelFilter,
+      autoPublish,
+      defaultCategory,
+      authorName,
+      authorRole
+    });
+
+    let webhookResult: any = null;
+    if (saved.syncMode === 'polling') {
+      webhookResult = await deleteChannelWebhook();
+    } else if (applyWebhook) {
+      webhookResult = await registerChannelWebhook(saved.webhookDomain);
+    }
+
+    const rawToken = saved.botToken || '';
+    const maskedToken =
+      rawToken.length > 12
+        ? `${rawToken.substring(0, 6)}••••••••${rawToken.substring(rawToken.length - 4)}`
+        : rawToken
+          ? '••••••••••••'
+          : '';
+
+    res.json({
+      success: true,
+      config: {
+        botUsername: saved.botUsername,
+        syncMode: saved.syncMode,
+        proxyType: saved.proxyType,
+        apiBaseUrl: saved.apiBaseUrl,
+        webhookDomain: saved.webhookDomain,
+        channelFilter: saved.channelFilter,
+        autoPublish: saved.autoPublish,
+        defaultCategory: saved.defaultCategory,
+        authorName: saved.authorName,
+        authorRole: saved.authorRole,
+        maxVideoSizeMb: saved.maxVideoSizeMb,
+        lastSyncedChannel: saved.lastSyncedChannel,
+        isTokenConfigured: Boolean(rawToken),
+        maskedToken
+      },
+      webhookResult
+    });
+  } catch (err: any) {
+    console.error('[Blog Admin Error] POST /admin/channel-sync/config:', err);
+    res.status(500).json({ success: false, error: err.message || 'Ошибка сохранения настроек синхронизации' });
+  }
+});
+
+router.post('/admin/channel-sync/webhook', requireAdminAuth, async (req, res) => {
+  try {
+    const { webhookDomain } = req.body || {};
+    const result = await registerChannelWebhook(webhookDomain);
+    res.json({
+      success: result.ok,
+      ...result
+    });
+  } catch (err: any) {
+    console.error('[Blog Admin Error] POST /admin/channel-sync/webhook:', err);
+    res.status(500).json({ success: false, error: err.message || 'Ошибка установки webhook' });
+  }
+});
+
+router.delete('/admin/channel-sync/webhook', requireAdminAuth, async (_req, res) => {
+  try {
+    const result = await deleteChannelWebhook();
+    res.json({
+      success: result.ok,
+      ...result
+    });
+  } catch (err: any) {
+    console.error('[Blog Admin Error] DELETE /admin/channel-sync/webhook:', err);
+    res.status(500).json({ success: false, error: err.message || 'Ошибка удаления webhook' });
+  }
+});
+
+router.post('/admin/channel-sync/pull', requireAdminAuth, async (_req, res) => {
+  try {
+    const result = await pullPendingChannelUpdates();
+    if (result.ok && (result.imported > 0 || result.updated > 0)) {
+      clearBlogCache();
+    }
+    res.json({
+      success: result.ok,
+      ...result
+    });
+  } catch (err: any) {
+    console.error('[Blog Admin Error] POST /admin/channel-sync/pull:', err);
+    res.status(500).json({ success: false, error: err.message || 'Ошибка сбора постов из канала' });
+  }
+});
+
+// 11. Multi-channel DB Sources CRUD (Source of truth: blog_telegram_channels)
+router.get('/admin/channel-sync/channels', requireAdminAuth, async (_req, res) => {
+  try {
+    res.setHeader('Cache-Control', 'no-store');
+    const channels = await listBlogTelegramChannels();
+    res.json({ success: true, channels });
+  } catch (err: any) {
+    console.error('[Blog Admin Error] GET /admin/channel-sync/channels:', err);
+    res.status(500).json({ success: false, error: err.message || 'Ошибка загрузки списка каналов' });
+  }
+});
+
+router.post('/admin/channel-sync/channels', requireAdminAuth, async (req, res) => {
+  try {
+    const { handle, title, defaultCategory, authorName, isActive } = req.body || {};
+    if (!handle || typeof handle !== 'string') {
+      return res.status(400).json({ success: false, error: 'Укажите @username канала или Telegram ID' });
+    }
+    const result = await createBlogTelegramChannel({
+      handle,
+      title: typeof title === 'string' ? title : undefined,
+      defaultCategory: typeof defaultCategory === 'string' ? defaultCategory : undefined,
+      authorName: typeof authorName === 'string' ? authorName : undefined,
+      isActive: isActive !== undefined ? Boolean(isActive) : true
+    });
+    const channels = await listBlogTelegramChannels();
+    res.json({
+      success: true,
+      channel: result.channel,
+      telegramProbe: result.telegramProbe,
+      channels
+    });
+  } catch (err: any) {
+    console.error('[Blog Admin Error] POST /admin/channel-sync/channels:', err);
+    const status = /уже добавлен|формат|укажите/i.test(String(err?.message || '')) ? 400 : 500;
+    res.status(status).json({ success: false, error: err.message || 'Ошибка добавления канала' });
+  }
+});
+
+router.put('/admin/channel-sync/channels/:id', requireAdminAuth, async (req, res) => {
+  try {
+    const channelId = String(req.params.id || '').trim();
+    if (!channelId) {
+      return res.status(400).json({ success: false, error: 'Не указан ID записи канала' });
+    }
+    const { handle, channel_username, channel_title, default_category, author_name, is_active } = req.body || {};
+    const result = await updateBlogTelegramChannel(channelId, {
+      handle: typeof handle === 'string' ? handle : undefined,
+      channel_username: typeof channel_username === 'string' ? channel_username : undefined,
+      channel_title: typeof channel_title === 'string' ? channel_title : undefined,
+      default_category: typeof default_category === 'string' ? default_category : undefined,
+      author_name: typeof author_name === 'string' ? author_name : undefined,
+      is_active: is_active !== undefined ? Boolean(is_active) : undefined
+    });
+    const channels = await listBlogTelegramChannels();
+    res.json({
+      success: true,
+      channel: result.channel,
+      telegramProbe: result.telegramProbe,
+      channels
+    });
+  } catch (err: any) {
+    console.error('[Blog Admin Error] PUT /admin/channel-sync/channels/:id:', err);
+    const status = /не найден|уже есть|формат|укажите/i.test(String(err?.message || '')) ? 400 : 500;
+    res.status(status).json({ success: false, error: err.message || 'Ошибка обновления канала' });
+  }
+});
+
+router.post('/admin/channel-sync/channels/:id/verify', requireAdminAuth, async (req, res) => {
+  try {
+    const channelId = String(req.params.id || '').trim();
+    if (!channelId) {
+      return res.status(400).json({ success: false, error: 'Не указан ID записи канала' });
+    }
+    const result = await verifyBlogTelegramChannel(channelId);
+    const channels = await listBlogTelegramChannels();
+    res.json({
+      success: result.telegramProbe.ok,
+      channel: result.channel,
+      telegramProbe: result.telegramProbe,
+      channels,
+      error: result.telegramProbe.ok ? undefined : result.telegramProbe.error
+    });
+  } catch (err: any) {
+    console.error('[Blog Admin Error] POST /admin/channel-sync/channels/:id/verify:', err);
+    res.status(500).json({ success: false, error: err.message || 'Ошибка проверки канала в Telegram' });
+  }
+});
+
+router.delete('/admin/channel-sync/channels/:id', requireAdminAuth, async (req, res) => {
+  try {
+    const channelId = String(req.params.id || '').trim();
+    if (!channelId) {
+      return res.status(400).json({ success: false, error: 'Не указан ID записи канала' });
+    }
+    await deleteBlogTelegramChannel(channelId);
+    const channels = await listBlogTelegramChannels();
+    res.json({ success: true, channels });
+  } catch (err: any) {
+    console.error('[Blog Admin Error] DELETE /admin/channel-sync/channels/:id:', err);
+    res.status(500).json({ success: false, error: err.message || 'Ошибка удаления канала' });
   }
 });
 

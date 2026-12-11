@@ -9,14 +9,16 @@ export const DIRECT_OG_IMAGE_URL =
   'https://file.pro-talk.ru/tgf/GgMpJwQ9JCkYKglyGHQMJH0GOjgMOTE_BA9wETwiCzYmBQ95AyhoBSJLMhgZEyQdKwssKyoEUnQKdGsEfDonABIYETY4NRQmEV9uZlUAaA11VQJrCjgDAzkkAVczLRouDiMXfQxTNBdFGT8aIyw2ZyIcIQsIKjIuHhtsBXZSBGZ5T3FP.png';
 
 export const SUPPORTED_DOMAINS = [
-  'aisav.ru',
-  'sav-ai.ru',
-  'ai-greenland.ru',
   'savbot.ru',
   'www.savbot.ru',
+  'sav-ai.ru',
   'www.sav-ai.ru',
+  'aisav.ru',
+  'www.aisav.ru',
+  'ai-greenland.ru',
   'www.ai-greenland.ru',
-  'www.aisav.ru'
+  'aisav.online',
+  'www.aisav.online'
 ];
 
 const CYR_TO_LAT: Record<string, string> = {
@@ -33,7 +35,7 @@ export function normalizeHost(rawHost: string = ''): string {
     return clean.replace(/^www\./, '');
   }
   if (!clean || clean === 'localhost' || clean === '127.0.0.1') {
-    return 'sav-ai.ru';
+    return 'savbot.ru';
   }
   return clean;
 }
@@ -97,8 +99,40 @@ export function markdownToSemanticHtml(markdown: string = ''): string {
   let inUl = false;
   let inOl = false;
   let inCode = false;
+  let codeLang = '';
   let codeLines: string[] = [];
   let tableRows: string[][] = [];
+  let paragraphLines: string[] = [];
+  let quoteLines: string[] = [];
+
+  const flushParagraph = () => {
+    if (paragraphLines.length === 0) return;
+    html.push(`<p>${paragraphLines.map((l) => renderInlineMarkdown(l)).join('<br />')}</p>`);
+    paragraphLines = [];
+  };
+
+  const flushQuote = () => {
+    if (quoteLines.length === 0) return;
+    const quoteParas: string[] = [];
+    let currentPara: string[] = [];
+    for (const qLine of quoteLines) {
+      if (!qLine.trim()) {
+        if (currentPara.length > 0) {
+          quoteParas.push(`<p>${currentPara.map((l) => renderInlineMarkdown(l)).join('<br />')}</p>`);
+          currentPara = [];
+        }
+      } else {
+        currentPara.push(qLine);
+      }
+    }
+    if (currentPara.length > 0) {
+      quoteParas.push(`<p>${currentPara.map((l) => renderInlineMarkdown(l)).join('<br />')}</p>`);
+    }
+    if (quoteParas.length > 0) {
+      html.push(`<blockquote>${quoteParas.join('\n')}</blockquote>`);
+    }
+    quoteLines = [];
+  };
 
   const closeLists = () => {
     if (inUl) {
@@ -109,6 +143,12 @@ export function markdownToSemanticHtml(markdown: string = ''): string {
       html.push('</ol>');
       inOl = false;
     }
+  };
+
+  const flushBlocks = () => {
+    flushParagraph();
+    flushQuote();
+    closeLists();
   };
 
   const flushTable = () => {
@@ -133,14 +173,71 @@ export function markdownToSemanticHtml(markdown: string = ''): string {
     const line = rawLine.trim();
 
     if (line.startsWith('```')) {
-      closeLists();
+      flushBlocks();
       flushTable();
       if (!inCode) {
         inCode = true;
+        codeLang = line.slice(3).trim().toLowerCase();
         codeLines = [];
       } else {
-        html.push(`<pre><code>${escapeHtml(codeLines.join('\n'))}</code></pre>`);
+        const rawBlock = codeLines.join('\n').trim();
+        if (codeLang === 'tg-video') {
+          try {
+            const vid = JSON.parse(rawBlock);
+            if (vid?.url && !vid?.tooLarge) {
+              html.push(`<figure><video controls autoplay muted loop playsinline preload="auto" src="${escapeHtml(vid.url)}"></video></figure>`);
+            } else if (vid?.postUrl) {
+              html.push(`<p><a href="${escapeHtml(vid.postUrl)}" target="_blank" rel="noopener noreferrer">Смотреть видео в Telegram-канале${vid.sizeMb ? ` (${escapeHtml(vid.sizeMb)} МБ)` : ''}</a></p>`);
+            }
+          } catch {}
+        } else if (codeLang === 'tg-gallery') {
+          try {
+            const items = JSON.parse(rawBlock);
+            if (Array.isArray(items)) {
+              for (const item of items) {
+                if (item?.type === 'photo' && item?.url) {
+                  html.push(`<figure><img src="${escapeHtml(item.url)}" alt="" loading="lazy" /></figure>`);
+                } else if (item?.type === 'video' && item?.url && !item?.tooLarge) {
+                  html.push(`<figure><video controls autoplay muted loop playsinline preload="auto" src="${escapeHtml(item.url)}"></video></figure>`);
+                } else if (item?.postUrl) {
+                  html.push(`<p><a href="${escapeHtml(item.postUrl)}" target="_blank" rel="noopener noreferrer">Смотреть видео в Telegram-канале</a></p>`);
+                }
+              }
+            }
+          } catch {}
+        } else if (codeLang === 'tg-buttons') {
+          try {
+            const rows = JSON.parse(rawBlock);
+            if (Array.isArray(rows)) {
+              const links = rows
+                .flat()
+                .filter((b: any) => b?.text && b?.url)
+                .map((b: any) => `<a href="${escapeHtml(b.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(b.text)}</a>`);
+              if (links.length > 0) {
+                html.push(`<p>${links.join(' · ')}</p>`);
+              }
+            }
+          } catch {}
+        } else if (codeLang === 'tg-collapse') {
+          try {
+            const parsed = JSON.parse(rawBlock);
+            if (parsed?.markdown) {
+              const innerHtml = markdownToSemanticHtml(String(parsed.markdown));
+              if (parsed.summary) {
+                html.push(
+                  `<details${parsed.isOpen ? ' open' : ''}><summary>${escapeHtml(String(parsed.summary))}</summary>${innerHtml}</details>`
+                );
+              } else {
+                const creditHtml = parsed.credit ? `<cite>${escapeHtml(String(parsed.credit))}</cite>` : '';
+                html.push(`<blockquote class="tg-expandable-quote">${innerHtml}${creditHtml}</blockquote>`);
+              }
+            }
+          } catch {}
+        } else {
+          html.push(`<pre><code>${escapeHtml(codeLines.join('\n'))}</code></pre>`);
+        }
         inCode = false;
+        codeLang = '';
         codeLines = [];
       }
       continue;
@@ -153,7 +250,7 @@ export function markdownToSemanticHtml(markdown: string = ''): string {
 
     // Markdown table line
     if (line.startsWith('|') && line.endsWith('|') && line.length > 2) {
-      closeLists();
+      flushBlocks();
       const cells = line.slice(1, -1).split('|');
       tableRows.push(cells);
       continue;
@@ -162,14 +259,14 @@ export function markdownToSemanticHtml(markdown: string = ''): string {
     }
 
     if (!line) {
-      closeLists();
+      flushBlocks();
       continue;
     }
 
     // Standalone image line
     const imgMatch = line.match(/^!\[([^\]]*)\]\(([^)]+)\)$/);
     if (imgMatch) {
-      closeLists();
+      flushBlocks();
       const alt = escapeHtml(imgMatch[1].trim());
       const src = escapeHtml(imgMatch[2].trim());
       html.push(`<figure><img src="${src}" alt="${alt}" />${alt ? `<figcaption>${alt}</figcaption>` : ''}</figure>`);
@@ -178,38 +275,42 @@ export function markdownToSemanticHtml(markdown: string = ''): string {
 
     // Headings
     if (line.startsWith('### ')) {
-      closeLists();
+      flushBlocks();
       html.push(`<h4>${renderInlineMarkdown(line.slice(4))}</h4>`);
       continue;
     }
     if (line.startsWith('## ')) {
-      closeLists();
+      flushBlocks();
       html.push(`<h3>${renderInlineMarkdown(line.slice(3))}</h3>`);
       continue;
     }
     if (line.startsWith('# ')) {
-      closeLists();
+      flushBlocks();
       html.push(`<h2>${renderInlineMarkdown(line.slice(2))}</h2>`);
       continue;
     }
 
     // Horizontal rule
     if (/^[-*_]{3,}$/.test(line)) {
-      closeLists();
+      flushBlocks();
       html.push('<hr />');
       continue;
     }
 
-    // Blockquote
-    if (line.startsWith('> ')) {
+    // Blockquote (group consecutive quote lines cleanly)
+    if (line === '>' || line.startsWith('> ')) {
+      flushParagraph();
       closeLists();
-      html.push(`<blockquote><p>${renderInlineMarkdown(line.slice(2))}</p></blockquote>`);
+      quoteLines.push(line === '>' ? '' : line.slice(2));
       continue;
+    } else {
+      flushQuote();
     }
 
     // Unordered list or task list
     const ulMatch = line.match(/^[-*+]\s+(.*)$/);
     if (ulMatch) {
+      flushParagraph();
       if (inOl) {
         html.push('</ol>');
         inOl = false;
@@ -226,6 +327,7 @@ export function markdownToSemanticHtml(markdown: string = ''): string {
     // Ordered list
     const olMatch = line.match(/^\d+\.\s+(.*)$/);
     if (olMatch) {
+      flushParagraph();
       if (inUl) {
         html.push('</ul>');
         inUl = false;
@@ -239,10 +341,10 @@ export function markdownToSemanticHtml(markdown: string = ''): string {
     }
 
     closeLists();
-    html.push(`<p>${renderInlineMarkdown(line)}</p>`);
+    paragraphLines.push(line.replace(/  $/, ''));
   }
 
-  closeLists();
+  flushBlocks();
   flushTable();
   if (inCode && codeLines.length > 0) {
     html.push(`<pre><code>${escapeHtml(codeLines.join('\n'))}</code></pre>`);

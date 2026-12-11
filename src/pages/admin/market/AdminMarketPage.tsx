@@ -1,8 +1,7 @@
 import React, { useEffect, useState, useRef } from 'react';
 import { SystemAdminLayout } from '../SystemAdminLayout';
 import { MarketplaceItem } from '@/types';
-import { INITIAL_MARKETPLACE_ITEMS, parseCsvContent } from '@/data/marketplaceData';
-import { exportProductsToCsv, generateSampleCsvTemplate, downloadCsvBlob } from '@/utils/marketplaceCsv';
+import { parseCsvContent, exportProductsToCsv, generateSampleCsvTemplate, downloadCsvBlob } from '@/utils/marketplaceCsv';
 import { MarketProductsTab } from './MarketProductsTab';
 import { MarketImportTab } from './MarketImportTab';
 import { MarketProductModal } from './MarketProductModal';
@@ -220,34 +219,12 @@ export const AdminMarketPage: React.FC = () => {
   const handleResetToDefault = () => {
     setConfirmModal({
       isOpen: true,
-      title: 'Откат каталога к исходным товарам',
-      message: `Восстановить заводской каталог маркетплейса (${INITIAL_MARKETPLACE_ITEMS.length} базовых решений с тарифами)? Все текущие позиции будут заменены.`,
-      confirmText: 'Сбросить к дефолту',
+      title: 'Синхронизация каталога из эталонной таблицы',
+      message: 'Загрузить актуальный каталог маркетплейса из эталонной Google Таблицы SAV AI в BD ProTalk? Текущие позиции будут обновлены.',
+      confirmText: 'Синхронизировать',
       onConfirm: async () => {
-        setLoading(true);
-        setErrorMsg(null);
-        try {
-          const res = await fetch('/api/marketplace/sync-products', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ products: INITIAL_MARKETPLACE_ITEMS, replace: true })
-          });
-          const data = await res.json();
-          if (data.success) {
-            setSuccessMsg(
-              `Каталог успешно возвращен к дефолту: восстановлено ${INITIAL_MARKETPLACE_ITEMS.length} решений.`
-            );
-            setSelectedProductIds([]);
-            await fetchData();
-          } else {
-            setErrorMsg(data.error || 'Ошибка при сбросе каталога');
-          }
-        } catch (err: any) {
-          setErrorMsg(err.message || 'Ошибка сети при сбросе каталога');
-        } finally {
-          setLoading(false);
-          setConfirmModal((prev) => ({ ...prev, isOpen: false }));
-        }
+        setConfirmModal((prev) => ({ ...prev, isOpen: false }));
+        await handleImportFromGoogleSheet();
       }
     });
   };

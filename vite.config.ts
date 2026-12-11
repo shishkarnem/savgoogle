@@ -80,17 +80,25 @@ export default defineConfig(() => {
         },
         workbox: {
           maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
-          globPatterns: ["**/*.{js,css,html,ico,svg,woff,woff2}"],
-          navigateFallbackDenylist: [
-            /^\/api\//,
-            /^\/file/,
-            /^\/robots\.txt$/,
-            /^\/sitemap\.xml$/,
-            /^\/rss\.xml$/,
-            /^\/feed\.xml$/,
-            /^\/llms.*\.txt$/,
-          ],
+          globPatterns: ["**/*.{js,css,ico,svg,woff,woff2}"],
+          navigateFallback: null,
+          cleanupOutdatedCaches: true,
           runtimeCaching: [
+            {
+              urlPattern: ({ request }) => request.mode === "navigate",
+              handler: "NetworkFirst",
+              options: {
+                cacheName: "sav-pages-cache",
+                networkTimeoutSeconds: 4,
+                expiration: {
+                  maxEntries: 20,
+                  maxAgeSeconds: 60 * 60 * 24,
+                },
+                cacheableResponse: {
+                  statuses: [200],
+                },
+              },
+            },
             {
               urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
               handler: "CacheFirst",
@@ -137,7 +145,7 @@ export default defineConfig(() => {
           ],
         },
         devOptions: {
-          enabled: true,
+          enabled: process.env.ENABLE_HMR === "true",
           type: "module",
         },
       }),

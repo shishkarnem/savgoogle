@@ -135,7 +135,29 @@ router.delete('/meme-autopilot/posts/:id', requireAdminAuth, async (req: Request
 
 router.post('/meme-autopilot/send-test-admin', requireAdminAuth, async (req: Request, res: Response) => {
   try {
-    const { postId, adminTelegramId } = req.body;
+    const { postId, adminTelegramId, audience } = req.body || {};
+    if (audience === 'both') {
+      const [latestClient, latestPartner] = await Promise.all([
+        getOne<{ id: string }>("SELECT id FROM meme_posts WHERE target_audience = 'clients' ORDER BY created_at DESC LIMIT 1"),
+        getOne<{ id: string }>("SELECT id FROM meme_posts WHERE target_audience = 'partners' ORDER BY created_at DESC LIMIT 1")
+      ]);
+      if (!latestClient?.id && !latestPartner?.id) {
+        return res.status(404).json({ success: false, error: 'Нет сохраненных постов для отправки теста' });
+      }
+      const clientRes = latestClient?.id ? await sendTestPostToAdmin(latestClient.id, adminTelegramId) : null;
+      if (latestClient?.id && latestPartner?.id) {
+        await new Promise((r) => setTimeout(r, 1500));
+      }
+      const partnerRes = latestPartner?.id ? await sendTestPostToAdmin(latestPartner.id, adminTelegramId) : null;
+      const success = Boolean((!latestClient?.id || clientRes?.success) && (!latestPartner?.id || partnerRes?.success));
+      return res.json({
+        success,
+        clientRes,
+        partnerRes,
+        error: [clientRes?.error, partnerRes?.error].filter(Boolean).join('; ') || undefined
+      });
+    }
+
     if (!postId) return res.status(400).json({ success: false, error: 'postId is required' });
     const result = await sendTestPostToAdmin(postId, adminTelegramId);
     res.json(result);

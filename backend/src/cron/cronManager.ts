@@ -2,7 +2,8 @@ import cron from 'node-cron';
 import { getAll, getOne, runSql } from '../db/database';
 import { executeProTalkRun } from '../db/protalk/client';
 import { executeDatabaseBackup } from '../services/databaseBackup';
-import { tickMemeAutopilotScheduler, runMorningAutopilotGeneration } from '../services/autopilot';
+import { tickMemeAutopilotScheduler, runMorningAutopilotGeneration, getMemeAutopilotConfigAsync } from '../services/autopilot';
+import { getChannelSyncConfig, recoverStuckChannelUpdates } from '../api/blog/channelBlogSyncService';
 
 export interface CronTaskInfo {
   id: string;
@@ -79,6 +80,16 @@ export async function executeCronTaskNow(
       }
       message = 'Диагностика BD ProTalk: соединение и таблицы активны (журнал не засоряется лишними записями).';
     } else if (id === 'cron_meme_autopilot' || id.toLowerCase().includes('meme')) {
+      if (triggerSource === 'SCHEDULED') {
+        const memeCfg = await getMemeAutopilotConfigAsync();
+        if (memeCfg.is_active !== 1) {
+          console.log('[CronManager] Scheduled meme autopilot skipped because meme_autopilot_config.is_active !== 1.');
+          return {
+            success: true,
+            message: 'Мем-автопилот отключен (is_active = 0): плановый запуск в 07:00 МСК пропущен.'
+          };
+        }
+      }
       const res = await runMorningAutopilotGeneration();
       message = 'Мем-автопилот: посты сгенерированы через ProTalk (функция 621), отправлены админу (169262990) и распределены по очереди доставки.';
       output = res;
@@ -156,6 +167,31 @@ export async function initCronJobs() {
 
   await reloadAllCronTasksFromDb();
 
+  // Initial background check 8s after startup for Telegram channel updates
+  let lastChannelRecoveryTs = Date.now();
+  setTimeout(() => {
+    void recoverStuckChannelUpdates(false).catch((err) =>
+      console.warn('[CronManager Channel Sync Init Note]', err?.message || err)
+    );
+  }, 8000);
+
+  // Fast 20s polling loop through EU proxy when syncMode === 'polling' (zero inbound webhook timeouts)
+  let fastPollInFlight = false;
+  setInterval(async () => {
+    if (fastPollInFlight) return;
+    fastPollInFlight = true;
+    try {
+      const cfg = await getChannelSyncConfig(false);
+      if (cfg.botToken && cfg.syncMode === 'polling') {
+        await recoverStuckChannelUpdates(false);
+      }
+    } catch (err: any) {
+      console.warn('[CronManager Fast Channel Poll Note]', err?.message || err);
+    } finally {
+      fastPollInFlight = false;
+    }
+  }, 20000);
+
   let lastTasksHash = '';
   setInterval(async () => {
     try {
@@ -196,6 +232,17 @@ export async function initCronJobs() {
         await tickMemeAutopilotScheduler();
       } catch (memeErr) {
         console.error('[CronManager Meme Autopilot Check Error]', memeErr);
+      }
+
+      // Every 2 minutes check webhook health if user explicitly enabled 'webhook' mode
+      if (Date.now() - lastChannelRecoveryTs >= 120000) {
+        lastChannelRecoveryTs = Date.now();
+        const cfg = await getChannelSyncConfig(false).catch(() => null);
+        if (cfg?.syncMode === 'webhook') {
+          recoverStuckChannelUpdates(false).catch((chErr) =>
+            console.warn('[CronManager Channel Recovery Note]', chErr?.message || chErr)
+          );
+        }
       }
     } catch (err) {
       console.error('[CronManager MSK Backup Checker Error]', err);

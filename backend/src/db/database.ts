@@ -13,9 +13,9 @@ const CACHE_TTL_MS = 15000; // 15 seconds TTL cache for frequent read queries
 const syncTableCache = new Map<string, any[]>();
 
 export const PROTALK_CORE_TABLES = [
-  "ai_agent_configs", "ai_prompts", "auth_sessions", "blog_articles",
+  "ai_agent_configs", "ai_prompts", "auth_sessions", "blog_articles", "blog_telegram_channels", "blog_telegram_sync_posts",
   "bot_settings", "broadcast_logs", "broadcasts", "cities", "contract_urls", "contracts",
-  "crm", "cron_tasks", "file_folders", "file_storage",
+  "crm", "cron_tasks", "file_folders", "file_storage", "footer_links",
   "laws", "leads", "mail_config", "map_cities", "marketplace_categories",
   "marketplace_leads", "marketplace_products", "meme_autopilot_config", "meme_delivery_queue",
   "meme_posts", "meme_unsubscribed_emails",
@@ -191,6 +191,54 @@ export async function ensureMissingTables(): Promise<void> {
           created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
           updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
         );
+      `),
+      executeProTalkRun(`
+        CREATE TABLE IF NOT EXISTS blog_telegram_sync_posts (
+          id TEXT PRIMARY KEY,
+          chat_id TEXT NOT NULL,
+          message_id BIGINT NOT NULL,
+          media_group_id TEXT,
+          article_id TEXT NOT NULL,
+          article_slug TEXT,
+          channel_username TEXT,
+          channel_title TEXT,
+          post_url TEXT,
+          raw_hash TEXT,
+          created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+          updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+        );
+      `),
+      executeProTalkRun(`
+        CREATE TABLE IF NOT EXISTS blog_telegram_channels (
+          id TEXT PRIMARY KEY,
+          channel_username TEXT NOT NULL DEFAULT '',
+          channel_chat_id TEXT DEFAULT '',
+          channel_title TEXT DEFAULT '',
+          default_category TEXT DEFAULT '',
+          author_name TEXT DEFAULT '',
+          is_active BOOLEAN NOT NULL DEFAULT TRUE,
+          posts_count INTEGER NOT NULL DEFAULT 0,
+          last_post_url TEXT DEFAULT '',
+          last_synced_at TIMESTAMPTZ,
+          created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+          updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+        );
+      `),
+      executeProTalkRun(`
+        CREATE TABLE IF NOT EXISTS footer_links (
+          id TEXT PRIMARY KEY,
+          label TEXT NOT NULL,
+          url TEXT NOT NULL,
+          description TEXT DEFAULT '',
+          icon_key TEXT DEFAULT 'link',
+          variant TEXT DEFAULT 'glass',
+          open_in_new_tab BOOLEAN NOT NULL DEFAULT TRUE,
+          row_group INTEGER NOT NULL DEFAULT 0,
+          sort_order INTEGER NOT NULL DEFAULT 0,
+          is_active BOOLEAN NOT NULL DEFAULT TRUE,
+          created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+          updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+        );
       `)
     ]);
 
@@ -315,11 +363,24 @@ export async function getAll<T = any>(sql: string, params: any[] = []): Promise<
   }
 
   try {
-    const rows = await executeProTalkQuery<T>(sql, params);
+    const rows = await executeProTalkQuery<T>(sql, params, { silentOnError: true });
     queryCache.set(cacheKey, { data: rows, expiresAt: now + CACHE_TTL_MS });
     return rows;
   } catch (ptErr: any) {
-    console.warn('[BD ProTalk Query Warning]', ptErr.message);
+    if (cached && Array.isArray(cached.data)) {
+      return cached.data as T[];
+    }
+    const tableMatch = sql.match(/FROM\s+([a-zA-Z0-9_"]+)/i);
+    if (tableMatch) {
+      const tableName = tableMatch[1].replace(/"/g, '').toLowerCase();
+      if (syncTableCache.has(tableName) && !/JOIN|GROUP\s+BY|COUNT\s*\(/i.test(sql)) {
+        const preloaded = executeQuery<T>(sql, params);
+        if (Array.isArray(preloaded) && preloaded.length > 0) {
+          return preloaded;
+        }
+      }
+    }
+    console.warn(`[BD ProTalk Query Warning] ${sql.replace(/\s+/g, ' ').trim().slice(0, 90)}:`, ptErr.message);
     return [];
   }
 }

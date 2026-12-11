@@ -3,7 +3,6 @@
  */
 import { generatePresentationPdf } from '@/utils/presentationPdf';
 import { generateProductProposalPdf } from '@/utils/productProposalPdf';
-import { INITIAL_MARKETPLACE_ITEMS } from '@/data/marketplaceData';
 
 export interface ExpertData {
   id: string;
@@ -531,17 +530,15 @@ export async function ensureExpertSelectionPdf(params: {
         } catch {}
       }
 
-      const matchedProduct =
-        INITIAL_MARKETPLACE_ITEMS.find((item) => item.id === marketplaceProduct.productId) ||
-        ({
-          id: marketplaceProduct.productId || 'mp_custom',
-          name: marketplaceProduct.productName || 'ИИ-решение SAV AI',
-          category: marketplaceProduct.productCategory || 'ИИ-Ассистент',
-          shortDescription: marketplaceProduct.shortDescription || 'Автономный интеллектуальный ассистент SAV AI.',
-          fullDescription: marketplaceProduct.shortDescription || '',
-          price: Number(marketplaceProduct.price) || 3600,
-          imageUrl: marketplaceProduct.productImage || '',
-        } as any);
+      const matchedProduct = {
+        id: marketplaceProduct.productId || 'mp_custom',
+        name: marketplaceProduct.productName || 'ИИ-решение SAV AI',
+        category: marketplaceProduct.productCategory || 'ИИ-Ассистент',
+        shortDescription: marketplaceProduct.shortDescription || 'Автономный интеллектуальный ассистент SAV AI.',
+        fullDescription: marketplaceProduct.shortDescription || '',
+        price: Number(marketplaceProduct.price) || 3600,
+        imageUrl: marketplaceProduct.productImage || '',
+      } as any;
 
       const mpPdf = await generateProductProposalPdf({
         product: matchedProduct,

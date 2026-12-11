@@ -4,8 +4,29 @@ import "@google/model-viewer";
 import App from "./App.tsx";
 import "./index.css";
 
-if (typeof window !== "undefined" && "serviceWorker" in navigator) {
-  registerSW({ immediate: true });
+try {
+  if (typeof window !== "undefined" && "serviceWorker" in navigator) {
+    navigator.serviceWorker
+      .getRegistrations()
+      .then((regs) => {
+        for (const reg of regs) {
+          const url = reg.active?.scriptURL || reg.installing?.scriptURL || reg.waiting?.scriptURL || "";
+          if (url.includes("dev-sw.js")) {
+            reg.unregister().catch(() => {});
+          }
+        }
+      })
+      .catch(() => {});
+
+    registerSW({
+      immediate: true,
+      onRegisterError() {
+        // Ignore registration issues in restricted iframe contexts
+      },
+    });
+  }
+} catch {
+  // Ignore when serviceWorker access is blocked by browser privacy policies
 }
 
 // Automatically forward the admin session token on same-origin /api/ requests
@@ -19,7 +40,12 @@ if (typeof window !== "undefined" && typeof window.fetch === "function") {
       url.startsWith(`${window.location.origin}/api/`);
 
     if (isSameOriginApi) {
-      const adminToken = sessionStorage.getItem("sav_admin_token");
+      let adminToken: string | null = null;
+      try {
+        adminToken = sessionStorage.getItem("sav_admin_token");
+      } catch {
+        adminToken = null;
+      }
       if (adminToken) {
         const headers = new Headers(
           init?.headers || (input instanceof Request ? input.headers : undefined)

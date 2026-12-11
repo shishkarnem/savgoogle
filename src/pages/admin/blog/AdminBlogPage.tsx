@@ -15,13 +15,16 @@ import {
   Database,
   Table as TableIcon,
   ListOrdered,
-  ListChecks
+  ListChecks,
+  Radio,
+  Video
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { SystemAdminLayout } from '../SystemAdminLayout';
 import MarkdownArticleBody from '@/components/blog/MarkdownArticleBody';
 import { DIRECT_ASSETS } from '@/utils/fileStorage';
 import { LiquidConfirmDialog } from '@/components/common/LiquidConfirmDialog';
+import ChannelSyncPanel from './ChannelSyncPanel';
 
 interface BlogArticle {
   id: string;
@@ -30,6 +33,7 @@ interface BlogArticle {
   excerpt: string;
   content_markdown: string;
   cover_image_url: string;
+  cover_video_url?: string | null;
   category: string;
   read_time_minutes: number;
   author_name: string;
@@ -41,6 +45,10 @@ interface BlogArticle {
   is_published: boolean;
   created_at?: string;
   updated_at?: string;
+}
+
+function isVideoUrl(url?: string | null): boolean {
+  return typeof url === 'string' && /\.(mp4|webm|mov|m4v)(\?|#|$)/i.test(url.trim());
 }
 
 const CATEGORIES = [
@@ -82,6 +90,7 @@ export const AdminBlogPage: React.FC = () => {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const [imagePromptOpen, setImagePromptOpen] = useState(false);
   const [deleteArticleId, setDeleteArticleId] = useState<string | null>(null);
+  const [channelSyncOpen, setChannelSyncOpen] = useState<boolean>(false);
 
   // Load all articles directly from BD ProTalk (source of truth)
   const fetchArticles = async (preferArticleId?: string | null) => {
@@ -426,6 +435,20 @@ export const AdminBlogPage: React.FC = () => {
 
             <button
               type="button"
+              onClick={() => setChannelSyncOpen((prev) => !prev)}
+              className={`px-3.5 py-2 rounded-xl text-sm font-semibold border transition-all flex items-center gap-1.5 cursor-pointer ${
+                channelSyncOpen
+                  ? 'border-amber-300 bg-amber-400/25 text-amber-100 shadow-[0_0_12px_rgba(231,199,104,0.3)]'
+                  : 'border-white/25 bg-black/50 text-amber-200 hover:border-amber-400/60'
+              }`}
+              title="Настройка автопостинга из Telegram-канала (@SAVparserBot) и смена домена Webhook"
+            >
+              <Radio className="w-4 h-4 text-amber-300" />
+              <span>Автопостинг TG</span>
+            </button>
+
+            <button
+              type="button"
               onClick={handleSendTelegram}
               disabled={isSendingTelegram || !selectedArticleId}
               className="px-3.5 py-2 rounded-xl text-sm font-semibold border border-amber-400/60 bg-gradient-to-r from-amber-400/20 to-amber-500/15 text-amber-100 hover:border-amber-300 transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-40"
@@ -436,6 +459,13 @@ export const AdminBlogPage: React.FC = () => {
             </button>
           </div>
         </div>
+
+        {channelSyncOpen && (
+          <ChannelSyncPanel
+            categories={CATEGORIES}
+            onArticlesChanged={() => fetchArticles()}
+          />
+        )}
 
         {/* Mobile Toggle for Vertical Article List */}
         <div className="lg:hidden">
@@ -534,15 +564,25 @@ export const AdminBlogPage: React.FC = () => {
                       </div>
 
                       <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-                        <span
-                          className={`px-2 py-0.5 rounded-lg border text-sm ${
-                            art.is_published
-                              ? 'border-amber-400/40 bg-amber-400/15 text-amber-200'
-                              : 'border-white/15 bg-white/5 text-white/60'
-                          }`}
-                        >
-                          {art.is_published ? 'Опубликована' : 'Черновик'}
-                        </span>
+                        <div className="flex items-center gap-1.5">
+                          <span
+                            className={`px-2 py-0.5 rounded-lg border text-sm ${
+                              art.is_published
+                                ? 'border-amber-400/40 bg-amber-400/15 text-amber-200'
+                                : 'border-white/15 bg-white/5 text-white/60'
+                            }`}
+                          >
+                            {art.is_published ? 'Опубликована' : 'Черновик'}
+                          </span>
+                          {(art.cover_video_url || isVideoUrl(art.cover_image_url)) && (
+                            <span
+                              title="Видеообложка"
+                              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-lg border border-amber-400/35 bg-black/50 text-amber-300 text-xs"
+                            >
+                              <Video className="w-3.5 h-3.5" />
+                            </span>
+                          )}
+                        </div>
                         <span className="text-white/55 flex items-center gap-1 text-sm">
                           <Clock className="w-3.5 h-3.5" />
                           <span>{art.read_time_minutes || 4} мин</span>
@@ -805,17 +845,6 @@ export const AdminBlogPage: React.FC = () => {
                   {formData.excerpt && (
                     <div className="text-sm text-zinc-300 italic border-l-2 border-amber-400/60 pl-3 bg-white/5 py-1.5 rounded-r-lg">
                       {formData.excerpt}
-                    </div>
-                  )}
-
-                  {formData.cover_image_url && (
-                    <div className="w-full h-44 rounded-xl overflow-hidden border border-white/20 bg-black/60">
-                      <img
-                        src={formData.cover_image_url}
-                        alt="Обложка"
-                        referrerPolicy="no-referrer"
-                        className="w-full h-full object-cover"
-                      />
                     </div>
                   )}
                 </div>

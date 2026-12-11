@@ -4,7 +4,7 @@ import Markdown from 'react-markdown';
 import { NeuronSphereCanvas } from './NeuronSphereCanvas';
 import CustomAudioPlayer from './CustomAudioPlayer';
 import { AlgorithmCloud } from './AlgorithmCloud';
-import { AlgorithmItem } from '@/data/algorithmsData';
+import { AlgorithmItem } from '@/types';
 import { getOrGenerateUID } from '@/lib/uidHelper';
 
 interface AudioFieldProps {

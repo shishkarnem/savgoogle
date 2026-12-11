@@ -12,7 +12,7 @@ import {
   generateSitemapXml,
   notifyIndexNow
 } from './seo/seoFeeds';
-import { renderRouteContent } from './seo/seoRouteRenderers';
+import { renderRouteContent, resolveSpaRouteStatus } from './seo/seoRouteRenderers';
 
 export {
   SUPPORTED_DOMAINS,
@@ -22,7 +22,8 @@ export {
   generateSitemapXml,
   generateLlmsTxt,
   generateRssXml,
-  notifyIndexNow
+  notifyIndexNow,
+  resolveSpaRouteStatus
 };
 
 const BOT_USER_AGENTS = [
@@ -119,10 +120,11 @@ export async function renderSemanticHtmlForBot(
   <link rel="canonical" href="${escapeHtml(fullUrl)}" />
   <link rel="manifest" href="https://${escapeHtml(effectiveHost)}/manifest.webmanifest" />
   <link rel="yandex-tableau-widget" href="https://${escapeHtml(effectiveHost)}/yandex-tableau.json" />
-  <link rel="icon" href="https://${escapeHtml(effectiveHost)}/favicon.ico" sizes="16x16 32x32 48x48" />
-  <link rel="icon" type="image/svg+xml" href="https://${escapeHtml(effectiveHost)}/icon.svg" />
+  <link rel="icon" type="image/png" sizes="32x32" href="https://${escapeHtml(effectiveHost)}/icons/favicon/favicon-32x32.png" />
   <link rel="icon" type="image/png" sizes="48x48" href="https://${escapeHtml(effectiveHost)}/icons/favicon/favicon-48x48.png" />
   <link rel="icon" type="image/png" sizes="120x120" href="https://${escapeHtml(effectiveHost)}/icons/favicon/favicon-120x120.png" />
+  <link rel="icon" href="https://${escapeHtml(effectiveHost)}/favicon.ico" sizes="16x16 32x32 48x48" />
+  <link rel="shortcut icon" href="https://${escapeHtml(effectiveHost)}/favicon.ico" />
   <link rel="apple-touch-icon" sizes="180x180" href="https://${escapeHtml(effectiveHost)}/apple-touch-icon.png" />
   <link rel="alternate" type="application/rss+xml" title="Блог ${escapeHtml(siteName)}" href="https://${escapeHtml(effectiveHost)}/rss.xml" />
 

@@ -96,7 +96,11 @@ export const TelegramAuthProvider: React.FC<{ children: ReactNode }> = ({ childr
   const [error, setError] = useState<string | null>(null);
   const [referralPromo, setReferralPromo] = useState<string | null>(() => {
     if (typeof window !== 'undefined') {
-      return sessionStorage.getItem('sav_referral_promo') || localStorage.getItem('sav_referral_promo') || null;
+      try {
+        return sessionStorage.getItem('sav_referral_promo') || localStorage.getItem('sav_referral_promo') || null;
+      } catch {
+        return null;
+      }
     }
     return null;
   });
@@ -117,9 +121,14 @@ export const TelegramAuthProvider: React.FC<{ children: ReactNode }> = ({ childr
   // Refresh profile from BD ProTalk backend
   const refreshProfile = async () => {
     try {
-      const token = localStorage.getItem('sav_auth_token');
+      let token: string | null = null;
+      try {
+        token = localStorage.getItem('sav_auth_token');
+      } catch {
+        token = null;
+      }
       const tgId = profile?.telegram_id || telegramUser?.id;
-      const url = token ? `/api/v1/auth/me?token=${token}` : (tgId ? `/api/v1/auth/me?telegram_id=${tgId}` : null);
+      const url = token ? '/api/v1/auth/me' : (tgId ? `/api/v1/auth/me?telegram_id=${encodeURIComponent(String(tgId))}` : null);
       if (!url) return;
 
       const res = await fetch(url, {
@@ -129,6 +138,8 @@ export const TelegramAuthProvider: React.FC<{ children: ReactNode }> = ({ childr
         const data = await res.json();
         if (data.success && data.profile) {
           setProfile(data.profile);
+        } else if (token) {
+          try { localStorage.removeItem('sav_auth_token'); } catch {}
         }
       }
     } catch (e) {
@@ -147,10 +158,15 @@ export const TelegramAuthProvider: React.FC<{ children: ReactNode }> = ({ childr
       }
 
       // 1. Check if token already exists in localStorage
-      const savedToken = localStorage.getItem('sav_auth_token');
+      let savedToken: string | null = null;
+      try {
+        savedToken = localStorage.getItem('sav_auth_token');
+      } catch {
+        savedToken = null;
+      }
       if (savedToken) {
         try {
-          const res = await fetch(`/api/v1/auth/me?token=${savedToken}`, {
+          const res = await fetch('/api/v1/auth/me', {
             headers: { 'Authorization': `Bearer ${savedToken}` }
           });
           if (res.ok) {
@@ -170,6 +186,10 @@ export const TelegramAuthProvider: React.FC<{ children: ReactNode }> = ({ childr
               return;
             }
           }
+          // Token is expired or invalid — clear it so subsequent visits do not re-query it
+          try {
+            localStorage.removeItem('sav_auth_token');
+          } catch {}
         } catch (e) {
           console.warn('Session token verification failed, falling back to WebApp sync:', e);
         }
@@ -370,7 +390,9 @@ export const TelegramAuthProvider: React.FC<{ children: ReactNode }> = ({ childr
   };
 
   const logout = () => {
-    localStorage.removeItem('sav_auth_token');
+    try {
+      localStorage.removeItem('sav_auth_token');
+    } catch {}
     setProfile(null);
     setTelegramUser(null);
   };

@@ -18,7 +18,7 @@ import {
   Tag,
   ChevronDown,
 } from 'lucide-react';
-import { AlgorithmItem, READY_ALGORITHMS } from '@/data/algorithmsData';
+import { AlgorithmItem } from '@/types';
 
 interface AlgorithmCloudProps {
   onSelect: (algo: AlgorithmItem) => void;
@@ -48,7 +48,7 @@ export const AlgorithmCloud: React.FC<AlgorithmCloudProps> = ({
   viewMode: controlledViewMode,
   onViewModeChange
 }) => {
-  const [algorithms, setAlgorithms] = useState<AlgorithmItem[]>(READY_ALGORITHMS);
+  const [algorithms, setAlgorithms] = useState<AlgorithmItem[]>([]);
   const [hoveredAlgo, setHoveredAlgo] = useState<AlgorithmItem | null>(null);
   const [internalViewMode, setInternalViewMode] = useState<'cloud' | 'cards'>('cloud');
   const [isMobileOpen, setIsMobileOpen] = useState(false);

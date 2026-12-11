@@ -50,7 +50,7 @@ export interface AutopilotProgressState {
 
 const DEFAULT_CONFIG: MemeAutopilotConfig = {
   id: 'primary',
-  is_active: 1,
+  is_active: 0,
   interval_days: 7,
   generation_hour_msk: 7,
   generation_minute_msk: 0,
@@ -79,9 +79,10 @@ export function getMskDate(): Date {
 }
 
 export function normalizeConfigRow(row: any): MemeAutopilotConfig {
+  const isActive = row.is_active === true || Number(row.is_active) === 1 || String(row.is_active).toLowerCase() === 'true';
   return {
     id: row.id || 'primary',
-    is_active: row.is_active === true || Number(row.is_active) === 1 ? 1 : 0,
+    is_active: isActive ? 1 : 0,
     interval_days: Number(row.interval_days) || 7,
     generation_hour_msk: row.generation_hour_msk !== undefined ? Number(row.generation_hour_msk) : 7,
     generation_minute_msk: row.generation_minute_msk !== undefined ? Number(row.generation_minute_msk) : 0,
@@ -218,7 +219,7 @@ export async function getMemeBotCredentialsAsync(
 
   try {
     const cBot = await getOne<{ bot_token: string; bot_name?: string }>(
-      "SELECT bot_token, bot_name FROM telegram_bot_config WHERE is_active = 1 ORDER BY CASE WHEN id = 'sales_alert_bot' THEN 0 ELSE 1 END LIMIT 1"
+      "SELECT bot_token, bot_name FROM telegram_bot_config WHERE is_active = 1 AND id != 'blog_channel_parser_bot' ORDER BY CASE WHEN id = 'sales_alert_bot' THEN 0 ELSE 1 END LIMIT 1"
     );
     if (cBot?.bot_token) {
       return {

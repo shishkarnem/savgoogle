@@ -19,10 +19,16 @@ export interface PageSeoProps {
   jsonLd?: Record<string, any> | Record<string, any>[];
 }
 
-const KNOWN_PROD_DOMAINS = ['aisav.ru', 'sav-ai.ru', 'ai-greenland.ru', 'savbot.ru'];
+const KNOWN_PROD_DOMAINS = [
+  'savbot.ru',
+  'sav-ai.ru',
+  'aisav.ru',
+  'ai-greenland.ru',
+  'aisav.online'
+];
 
 export function getCanonicalOrigin(): string {
-  if (typeof window === 'undefined') return 'https://sav-ai.ru';
+  if (typeof window === 'undefined') return 'https://savbot.ru';
   const host = window.location.hostname.replace(/^www\./, '').toLowerCase();
   if (KNOWN_PROD_DOMAINS.includes(host)) {
     return `https://${host}`;

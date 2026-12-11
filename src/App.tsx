@@ -53,6 +53,8 @@ import { AdminSAVCRMPage } from "./pages/admin/AdminSAVCRMPage";
 import { AdminCRMDashboardPage } from "./pages/admin/AdminCRMDashboardPage";
 import { AdminProxyPage } from "./pages/admin/AdminProxyPage";
 import { AdminAutopilotPage } from "./pages/admin/AdminAutopilotPage";
+import { AdminRssInstructionPage } from "./pages/admin/AdminRssInstructionPage";
+import { AdminFooterLinksPage } from "./pages/admin/footer/AdminFooterLinksPage";
 
 import { preloadApplicationAssets, isSearchEngineBot } from "./utils/assetPreloader";
 import { ErrorBoundary } from "./components/common/ErrorBoundary";
@@ -138,102 +140,107 @@ const App = () => {
   }, [assetsPreloaded, backgroundReady, modelReady, isAppReady]);
 
   return (
-    <QueryClientProvider client={queryClient}>
-      <TooltipProvider>
-        <TelegramAuthProvider>
-          <Toaster />
-          <Sonner />
-          <LinkEmailModal />
-          <OfflineIndicator />
-          
-          {/* Preloader with 3D Neuron Sphere and Progress */}
-          {!isAppReady && (
-            <BootLoader bootProgress={bootProgress} bootStatus={bootStatus} />
-          )}
+    <ErrorBoundary>
+      <QueryClientProvider client={queryClient}>
+        <TooltipProvider>
+          <TelegramAuthProvider>
+            <Toaster />
+            <Sonner />
+            <LinkEmailModal />
+            <OfflineIndicator />
+            
+            {/* Preloader with 3D Neuron Sphere and Progress */}
+            {!isAppReady && (
+              <BootLoader bootProgress={bootProgress} bootStatus={bootStatus} />
+            )}
 
-          <BackgroundArtwork onReady={() => setBackgroundReady(true)} />
-          <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
-            <ModelBackground onModelLoaded={() => setModelReady(true)} />
-            <div 
-              className={`relative z-10 w-full min-h-screen transition-all duration-700 ease-out ${
-                isAppReady ? 'opacity-100 filter-none' : 'opacity-0 blur-sm pointer-events-none'
-              }`}
-            >
-              <ErrorBoundary>
-                <Routes>
-                  <Route path="/" element={<Index />} />
-                  <Route path="/marketplace" element={<MarketplacePage />} />
-                  <Route path="/marketplace/:idOrSlug" element={<ProductDetailPage />} />
-                  <Route path="/tproduct/:idOrSlug" element={<ProductDetailPage />} />
-                  <Route path="/gallery" element={<GalleryPage />} />
-                  <Route path="/admin/gallery" element={<GalleryPage />} />
-                  <Route path="/blog" element={<BlogPage />} />
-                  <Route path="/blog/category/:category" element={<BlogPage />} />
-                  <Route path="/blog/:slug" element={<BlogPostPage />} />
-                  <Route path="/solutions" element={<SolutionsClusterPage />} />
-                  <Route path="/solutions/:industrySlug" element={<SolutionsClusterPage />} />
-                  <Route path="/solutions/:industrySlug/:citySlug" element={<SolutionsClusterPage />} />
-                  <Route path="/profile" element={<Navigate to="/" replace />} />
-                  <Route path="/profile/:telegramId" element={<Navigate to="/" replace />} />
-                  <Route path="/ai-seller" element={<AISellerResult />} />
-                  <Route path="/ai-seller/result" element={<AISellerResult />} />
-                  <Route path="/ai-seller/plans" element={<AISellerPlans />} />
-                  <Route path="/ai-seller/plan/:planLevel" element={<AISellerPlanDetails />} />
-                  <Route path="/calculator" element={<CalculatorStep1 />} />
-                  <Route path="/calculator/step1" element={<CalculatorStep1 />} />
-                  <Route path="/calculator/step2" element={<CalculatorStep2 />} />
-                  <Route path="/calculator/step3" element={<CalculatorStep3 />} />
-                  <Route path="/calculator/step4" element={<CalculatorStep4 />} />
-                  <Route path="/calculator/step5" element={<CalculatorStep5 />} />
-                  <Route path="/calculator/step6" element={<CalculatorStep6 />} />
-                  <Route path="/calculator/step7" element={<CalculatorStep7 />} />
-                  <Route path="/calculator/step8" element={<CalculatorStep8 />} />
-                  <Route path="/experts" element={<ExpertSelection />} />
-                  <Route path="/experts/history" element={<ExpertHistory />} />
-                  <Route path="/admin/crm" element={<AdminCRM />} />
-                  <Route path="/admin/crm/dashboard" element={<CRMDashboard />} />
-                  <Route path="/admin/crm/admins" element={<CRMAdmins />} />
-                  <Route path="/admin/crm/messages" element={<CRMMessageConstructor />} />
-                  <Route path="/admin/crm/logs" element={<CRMMessageLogs />} />
-                  <Route path="/admin/crm/profiles" element={<CRMTelegramProfiles />} />
-                  <Route path="/admin/crm/experts" element={<AdminExperts />} />
-                  <Route path="/admin/crm/sync-sources" element={<SyncSourcesAdmin />} />
-                  <Route path="/admin/crm/bot-logs" element={<CRMBotLogs />} />
-                  <Route path="/system-admin" element={<AdminTablesPage />} />
-                  <Route path="/system-admin/market" element={<AdminMarketPage />} />
-                  <Route path="/system-admin/blog" element={<AdminBlogPage />} />
-                  <Route path="/system-admin/crm" element={<AdminSAVCRMPage />} />
-                  <Route path="/system-admin/crm/dashboard" element={<AdminCRMDashboardPage />} />
-                  <Route path="/system-admin/crm/messages" element={<Navigate to="/admin/crm/messages" replace />} />
-                  <Route path="/system-admin/crm/logs" element={<Navigate to="/system-admin?table=sav_client_messages" replace />} />
-                  <Route path="/system-admin/crm/profiles" element={<Navigate to="/system-admin?table=sav_telegram_profiles" replace />} />
-                  <Route path="/system-admin/crm/experts" element={<Navigate to="/system-admin?table=experts" replace />} />
-                  <Route path="/system-admin/crm/admins" element={<Navigate to="/system-admin?table=crm_admins" replace />} />
-                  <Route path="/system-admin/greenland" element={<Navigate to="/greenland/admin" replace />} />
-                  <Route path="/system-admin/calculations" element={<Navigate to="/system-admin?table=sav_user_calculations" replace />} />
-                  <Route path="/system-admin/contracts" element={<Navigate to="/system-admin?table=contracts" replace />} />
-                  <Route path="/system-admin/referrals" element={<Navigate to="/system-admin?table=partners" replace />} />
-                  <Route path="/system-admin/autopilot" element={<AdminAutopilotPage />} />
-                  <Route path="/system-admin/mailings" element={<Navigate to="/system-admin/autopilot" replace />} />
-                  <Route path="/system-admin/proxy" element={<AdminProxyPage />} />
-                  <Route path="/system-admin/triggers" element={<AdminTriggersPage />} />
-                  <Route path="/system-admin/cron" element={<AdminCronPage />} />
-                  <Route path="/system-admin/logs" element={<Navigate to="/system-admin?table=system_logs" replace />} />
-                  <Route path="/system-admin/console" element={<AdminConsolePage />} />
-                  <Route path="/system-admin/files" element={<AdminFilesPage />} />
-                  <Route path="/greenland/*" element={<GreenlandApp />} />
-                  <Route path="/partner" element={<GreenlandApp />} />
-                  <Route path="/partner/*" element={<GreenlandApp />} />
-                  <Route path="/immigration" element={<GreenlandApp />} />
-                  <Route path="/constitution" element={<GreenlandApp />} />
-                  <Route path="*" element={<NotFound />} />
-                </Routes>
-              </ErrorBoundary>
-            </div>
-          </BrowserRouter>
-        </TelegramAuthProvider>
-      </TooltipProvider>
-    </QueryClientProvider>
+            <BackgroundArtwork onReady={() => setBackgroundReady(true)} />
+            <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+              <ModelBackground onModelLoaded={() => setModelReady(true)} />
+              <div 
+                className={`relative z-10 w-full min-h-screen transition-all duration-700 ease-out ${
+                  isAppReady ? 'opacity-100 filter-none' : 'opacity-0 blur-sm pointer-events-none'
+                }`}
+              >
+                <ErrorBoundary>
+                  <Routes>
+                    <Route path="/" element={<Index />} />
+                    <Route path="/marketplace" element={<MarketplacePage />} />
+                    <Route path="/marketplace/:idOrSlug" element={<ProductDetailPage />} />
+                    <Route path="/tproduct/:idOrSlug" element={<ProductDetailPage />} />
+                    <Route path="/gallery" element={<GalleryPage />} />
+                    <Route path="/admin/gallery" element={<GalleryPage />} />
+                    <Route path="/blog" element={<BlogPage />} />
+                    <Route path="/blog/category/:category" element={<BlogPage />} />
+                    <Route path="/blog/:slug" element={<BlogPostPage />} />
+                    <Route path="/solutions" element={<SolutionsClusterPage />} />
+                    <Route path="/solutions/:industrySlug" element={<SolutionsClusterPage />} />
+                    <Route path="/solutions/:industrySlug/:citySlug" element={<SolutionsClusterPage />} />
+                    <Route path="/profile" element={<Navigate to="/" replace />} />
+                    <Route path="/profile/:telegramId" element={<Navigate to="/" replace />} />
+                    <Route path="/ai-seller" element={<AISellerResult />} />
+                    <Route path="/ai-seller/result" element={<AISellerResult />} />
+                    <Route path="/ai-seller/plans" element={<AISellerPlans />} />
+                    <Route path="/ai-seller/plan/:planLevel" element={<AISellerPlanDetails />} />
+                    <Route path="/calculator" element={<CalculatorStep1 />} />
+                    <Route path="/calculator/step1" element={<CalculatorStep1 />} />
+                    <Route path="/calculator/step2" element={<CalculatorStep2 />} />
+                    <Route path="/calculator/step3" element={<CalculatorStep3 />} />
+                    <Route path="/calculator/step4" element={<CalculatorStep4 />} />
+                    <Route path="/calculator/step5" element={<CalculatorStep5 />} />
+                    <Route path="/calculator/step6" element={<CalculatorStep6 />} />
+                    <Route path="/calculator/step7" element={<CalculatorStep7 />} />
+                    <Route path="/calculator/step8" element={<CalculatorStep8 />} />
+                    <Route path="/experts" element={<ExpertSelection />} />
+                    <Route path="/experts/history" element={<ExpertHistory />} />
+                    <Route path="/admin/crm" element={<AdminCRM />} />
+                    <Route path="/admin/crm/dashboard" element={<CRMDashboard />} />
+                    <Route path="/admin/crm/admins" element={<CRMAdmins />} />
+                    <Route path="/admin/crm/messages" element={<CRMMessageConstructor />} />
+                    <Route path="/admin/crm/logs" element={<CRMMessageLogs />} />
+                    <Route path="/admin/crm/profiles" element={<CRMTelegramProfiles />} />
+                    <Route path="/admin/crm/experts" element={<AdminExperts />} />
+                    <Route path="/admin/crm/sync-sources" element={<SyncSourcesAdmin />} />
+                    <Route path="/admin/crm/bot-logs" element={<CRMBotLogs />} />
+                    <Route path="/system-admin" element={<AdminTablesPage />} />
+                    <Route path="/system-admin/market" element={<AdminMarketPage />} />
+                    <Route path="/system-admin/blog" element={<AdminBlogPage />} />
+                    <Route path="/system-admin/rss" element={<AdminRssInstructionPage />} />
+                    <Route path="/system-admin/rss-guide" element={<Navigate to="/system-admin/rss" replace />} />
+                    <Route path="/system-admin/footer" element={<AdminFooterLinksPage />} />
+                    <Route path="/system-admin/crm" element={<AdminSAVCRMPage />} />
+                    <Route path="/system-admin/crm/dashboard" element={<AdminCRMDashboardPage />} />
+                    <Route path="/system-admin/crm/messages" element={<Navigate to="/admin/crm/messages" replace />} />
+                    <Route path="/system-admin/crm/logs" element={<Navigate to="/system-admin?table=sav_client_messages" replace />} />
+                    <Route path="/system-admin/crm/profiles" element={<Navigate to="/system-admin?table=sav_telegram_profiles" replace />} />
+                    <Route path="/system-admin/crm/experts" element={<Navigate to="/system-admin?table=experts" replace />} />
+                    <Route path="/system-admin/crm/admins" element={<Navigate to="/system-admin?table=crm_admins" replace />} />
+                    <Route path="/system-admin/greenland" element={<Navigate to="/greenland/admin" replace />} />
+                    <Route path="/system-admin/calculations" element={<Navigate to="/system-admin?table=sav_user_calculations" replace />} />
+                    <Route path="/system-admin/contracts" element={<Navigate to="/system-admin?table=contracts" replace />} />
+                    <Route path="/system-admin/referrals" element={<Navigate to="/system-admin?table=partners" replace />} />
+                    <Route path="/system-admin/autopilot" element={<AdminAutopilotPage />} />
+                    <Route path="/system-admin/mailings" element={<Navigate to="/system-admin/autopilot" replace />} />
+                    <Route path="/system-admin/proxy" element={<AdminProxyPage />} />
+                    <Route path="/system-admin/triggers" element={<AdminTriggersPage />} />
+                    <Route path="/system-admin/cron" element={<AdminCronPage />} />
+                    <Route path="/system-admin/logs" element={<Navigate to="/system-admin?table=system_logs" replace />} />
+                    <Route path="/system-admin/console" element={<AdminConsolePage />} />
+                    <Route path="/system-admin/files" element={<AdminFilesPage />} />
+                    <Route path="/greenland/*" element={<GreenlandApp />} />
+                    <Route path="/partner" element={<GreenlandApp />} />
+                    <Route path="/partner/*" element={<GreenlandApp />} />
+                    <Route path="/immigration" element={<GreenlandApp />} />
+                    <Route path="/constitution" element={<GreenlandApp />} />
+                    <Route path="*" element={<NotFound />} />
+                  </Routes>
+                </ErrorBoundary>
+              </div>
+            </BrowserRouter>
+          </TelegramAuthProvider>
+        </TooltipProvider>
+      </QueryClientProvider>
+    </ErrorBoundary>
   );
 };
 

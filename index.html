@@ -3,6 +3,38 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <script>
+      (function () {
+        function createMemoryStorage() {
+          var store = Object.create(null);
+          return {
+            getItem: function (key) { return Object.prototype.hasOwnProperty.call(store, String(key)) ? store[String(key)] : null; },
+            setItem: function (key, value) { store[String(key)] = String(value); },
+            removeItem: function (key) { delete store[String(key)]; },
+            clear: function () { store = Object.create(null); },
+            key: function (index) { var keys = Object.keys(store); return keys[index] || null; },
+            get length() { return Object.keys(store).length; }
+          };
+        }
+        var names = ['localStorage', 'sessionStorage'];
+        for (var i = 0; i < names.length; i++) {
+          var name = names[i];
+          try {
+            var s = window[name];
+            var testKey = '__sav_storage_test__';
+            s.setItem(testKey, '1');
+            s.removeItem(testKey);
+          } catch (_) {
+            try {
+              Object.defineProperty(window, name, {
+                value: createMemoryStorage(),
+                configurable: true
+              });
+            } catch (__) {}
+          }
+        }
+      })();
+    </script>
     <title>SAV AI — Платформа ИИ-агентов и автоматизации бизнеса</title>
     <meta name="description" content="SAV AI — Интеллектуальные ИИ-продавцы, нейро-ассистенты и комплексная автоматизация бизнес-процессов любого масштаба." />
     <meta name="author" content="SAV AI Enterprise Automation" />
@@ -18,13 +50,13 @@
     <link rel="alternate" type="application/rss+xml" title="Блог SAV AI" href="/rss.xml" />
 
     <!-- Favicons for Search Engines (Yandex 120x120, Google >= 48x48) and Browsers -->
-    <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48" />
-    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
     <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon/favicon-32x32.png" />
     <link rel="icon" type="image/png" sizes="48x48" href="/icons/favicon/favicon-48x48.png" />
     <link rel="icon" type="image/png" sizes="96x96" href="/icons/favicon/favicon-96x96.png" />
     <link rel="icon" type="image/png" sizes="120x120" href="/icons/favicon/favicon-120x120.png" />
     <link rel="icon" type="image/png" sizes="144x144" href="/icons/favicon/favicon-144x144.png" />
+    <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48" />
+    <link rel="shortcut icon" href="/favicon.ico" />
 
     <!-- iOS / iPhone / iPad Touch Icons (Opaque PNG) -->
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />

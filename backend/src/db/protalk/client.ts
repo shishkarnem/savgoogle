@@ -14,6 +14,7 @@ export interface ProTalkQueryOptions {
   timeoutMs?: number;
   retries?: number;
   silentOnAbort?: boolean;
+  silentOnError?: boolean;
 }
 
 export interface ProTalkQueryResult<T = any> {
@@ -97,7 +98,7 @@ export function formatSql(sql: string, params: any[] = []): string {
 /**
  * Executes a resilient HTTP fetch with retry on transient network errors
  */
-async function resilientProTalkFetch(bodyJson: any, timeoutMs = 25000, maxRetries = 2): Promise<Response> {
+async function resilientProTalkFetch(bodyJson: any, timeoutMs = 25000, maxRetries = 3): Promise<Response> {
   let lastError: any = null;
 
   for (let attempt = 0; attempt <= maxRetries; attempt++) {
@@ -115,12 +116,18 @@ async function resilientProTalkFetch(bodyJson: any, timeoutMs = 25000, maxRetrie
         signal: controller.signal
       });
       clearTimeout(timer);
+      if ((res.status === 429 || res.status === 502 || res.status === 503 || res.status === 504) && attempt < maxRetries) {
+        const delayMs = Math.min(2000, 400 * Math.pow(2, attempt)) + Math.floor(Math.random() * 150);
+        await new Promise(r => setTimeout(r, delayMs));
+        continue;
+      }
       return res;
     } catch (err: any) {
       clearTimeout(timer);
       lastError = err;
       if (attempt < maxRetries) {
-        await new Promise(r => setTimeout(r, 300 * (attempt + 1)));
+        const delayMs = Math.min(2000, 400 * Math.pow(2, attempt)) + Math.floor(Math.random() * 150);
+        await new Promise(r => setTimeout(r, delayMs));
       }
     }
   }
@@ -172,7 +179,7 @@ export async function executeProTalkQuery<T = any>(
 ): Promise<T[]> {
   const formattedQuery = formatSql(sql, params);
   const timeoutMs = options.timeoutMs || 25000;
-  const retries = options.retries !== undefined ? options.retries : 2;
+  const retries = options.retries !== undefined ? options.retries : 3;
 
   try {
     const res = await resilientProTalkFetch(
@@ -199,10 +206,12 @@ export async function executeProTalkQuery<T = any>(
     return (data.rows || []) as T[];
   } catch (err: any) {
     const isAbort = err?.name === 'AbortError' || /aborted|timeout/i.test(String(err?.message || ''));
-    if (options.silentOnAbort && isAbort) {
-      console.warn(`[ProTalk DB Preload Timeout] Soft preload aborted for ${formattedQuery.slice(0, 80)}...`);
-    } else {
-      console.error(`[ProTalk DB Error] Query failed: ${formattedQuery.slice(0, 120)}...`, err.message);
+    if (!options.silentOnError) {
+      if (options.silentOnAbort && isAbort) {
+        console.warn(`[ProTalk DB Preload Timeout] Soft preload aborted for ${formattedQuery.slice(0, 80)}...`);
+      } else {
+        console.error(`[ProTalk DB Error] Query failed: ${formattedQuery.slice(0, 120)}...`, err.message);
+      }
     }
     throw err;
   }

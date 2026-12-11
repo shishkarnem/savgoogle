@@ -598,9 +598,11 @@ router.get('/auth/me', async (req: Request, res: Response) => {
     if (!user && tgId) {
       user = await getOne<any>('SELECT * FROM users WHERE telegram_id = ?', [String(tgId)]);
     }
-    if (!user) return res.status(404).json({ success: false, error: 'User not found in BD ProTalk' });
+    if (!user) {
+      return res.json({ success: false, authenticated: false, profile: null });
+    }
 
-    res.json({ success: true, profile: sanitizeRows([user])[0] });
+    res.json({ success: true, authenticated: true, profile: sanitizeRows([user])[0] });
   } catch (err: any) {
     res.status(500).json({ success: false, error: err.message });
   }

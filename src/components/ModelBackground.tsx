@@ -111,7 +111,7 @@ export const ModelBackground: React.FC<ModelBackgroundProps> = ({ onModelLoaded 
         return;
       }
 
-      if (!isInteractingRef.current) {
+      if (!document.hidden && isLoadedRef.current && !isInteractingRef.current) {
         const dx = mouseRef.current.targetX - mouseRef.current.currentX;
         const dy = mouseRef.current.targetY - mouseRef.current.currentY;
 
@@ -135,7 +135,6 @@ export const ModelBackground: React.FC<ModelBackgroundProps> = ({ onModelLoaded 
           // Only update model-viewer camera-orbit once loaded and throttled (~30Hz) when value actually changes
           const viewer = modelViewerRef.current as any;
           if (
-            isLoadedRef.current &&
             viewer &&
             (viewer.loaded || viewer.modelIsVisible) &&
             timestamp - lastOrbitUpdateTsRef.current >= 32
@@ -166,11 +165,16 @@ export const ModelBackground: React.FC<ModelBackgroundProps> = ({ onModelLoaded 
     };
   }, [baseAzimuth, basePolar, baseRadius, isMobile]);
 
-  const effectiveModelUrl =
-    (typeof window !== 'undefined' && (
-      window.__SAV_MODEL_BLOBS?.[modelUrl] ||
-      window.__SAV_MODEL_BLOBS?.[modelKey]
-    )) || modelUrl;
+  const resolvedUrlRef = useRef<{ key: string; url: string }>({ key: '', url: '' });
+  if (resolvedUrlRef.current.key !== modelKey) {
+    const initialResolved =
+      (typeof window !== 'undefined' && (
+        window.__SAV_MODEL_BLOBS?.[modelUrl] ||
+        window.__SAV_MODEL_BLOBS?.[modelKey]
+      )) || modelUrl;
+    resolvedUrlRef.current = { key: modelKey, url: initialResolved };
+  }
+  const effectiveModelUrl = resolvedUrlRef.current.url;
 
   const handleViewerLoad = useCallback(() => {
     isLoadedRef.current = true;
@@ -190,6 +194,33 @@ export const ModelBackground: React.FC<ModelBackgroundProps> = ({ onModelLoaded 
       }
     }
   }, [effectiveModelUrl, modelKey, onModelLoaded]);
+
+  const [isTabVisible, setIsTabVisible] = useState<boolean>(() => {
+    if (typeof document !== 'undefined') {
+      return !document.hidden;
+    }
+    return true;
+  });
+  const [viewerReadyToMount, setViewerReadyToMount] = useState<boolean>(false);
+
+  useEffect(() => {
+    const handleVisibility = () => {
+      setIsTabVisible(!document.hidden);
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+    let rafId: number | null = null;
+    if (typeof requestAnimationFrame === 'function') {
+      rafId = requestAnimationFrame(() => {
+        setViewerReadyToMount(true);
+      });
+    } else {
+      setViewerReadyToMount(true);
+    }
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibility);
+      if (rafId !== null) cancelAnimationFrame(rafId);
+    };
+  }, []);
 
   // Ensure onModelLoaded triggers reliably when WebGL mesh is ready or within safe timing window
   useEffect(() => {
@@ -227,7 +258,7 @@ export const ModelBackground: React.FC<ModelBackgroundProps> = ({ onModelLoaded 
         el.removeEventListener('error', handleViewerLoad);
       }
     };
-  }, [handleViewerLoad, modelKey]);
+  }, [handleViewerLoad, modelKey, viewerReadyToMount, isTabVisible]);
 
   if (!effectiveModelUrl || modelKey === 'none') {
     return null;
@@ -250,6 +281,7 @@ export const ModelBackground: React.FC<ModelBackgroundProps> = ({ onModelLoaded 
           WebkitMaskImage: 'radial-gradient(ellipse 70% 75% at 52% 48%, rgba(0,0,0,1) 25%, rgba(0,0,0,0.65) 55%, rgba(0,0,0,0) 88%)'
         }}
       >
+        {viewerReadyToMount && isTabVisible && (
         <model-viewer
           ref={modelViewerRef as any}
           key={modelKey}
@@ -283,6 +315,7 @@ export const ModelBackground: React.FC<ModelBackgroundProps> = ({ onModelLoaded 
             filter: 'sepia(45%) saturate(145%) hue-rotate(-15deg) contrast(110%) brightness(108%) drop-shadow(0 0 35px rgba(245, 158, 11, 0.5)) drop-shadow(0 20px 45px rgba(0, 0, 0, 0.9))'
           }}
         />
+        )}
         
         {/* Subtle Golden Ambient Aura Behind Model */}
         <div className="absolute inset-0 bg-gradient-to-t from-amber-500/15 via-amber-400/5 to-transparent pointer-events-none rounded-full blur-3xl opacity-50" />

@@ -1,7 +1,13 @@
 import nodemailer from 'nodemailer';
 import { getAll, getOne, runSql } from '../../db/database';
-import { sendTelegramMessage } from '../telegram';
-import { sendProTalkMessageAsync, getProTalkLastReply, generateDirectImageWithProTalk } from '../protalk';
+import { sendTelegramMessage, sendTelegramRichMessage, sendTelegramPhoto } from '../telegram';
+import {
+  sendProTalkMessageAsync,
+  getProTalkLastReply,
+  generateDirectImageWithProTalk,
+  mirrorRemoteImageToStorage
+} from '../protalk';
+import { resolveImageAttachmentForRichMessage } from '../galleryStorageService';
 import {
   type MemePost,
   getMskDate,
@@ -16,7 +22,8 @@ import {
   parseMemeJsonResponse,
   extractOrGenerateMemeHooks,
   synthesizeSteampunkImagePrompt,
-  formatMemeRichMessage,
+  formatMemeTelegramRichHtml,
+  formatMemeTelegramCaptionHtml,
   formatMemeEmailHtml,
   checkEmailRateLimit,
   recordEmailSentTimestamp
@@ -253,15 +260,173 @@ export async function regeneratePostImage(postId: string, customPrompt?: string)
   return null;
 }
 
+interface PersistedPostMedia {
+  imageUrl: string | null;
+  photoAttachment: { buffer: Buffer; filename: string; mimeType: string } | null;
+}
+
+async function ensurePostImagePersistedAndLoadAttachment(post: MemePost): Promise<PersistedPostMedia> {
+  let effectiveImageUrl = (post.image_url || '').trim();
+
+  // 1. Wait briefly if post.image_url is still committing in meme_posts
+  for (let i = 0; i < 3 && !effectiveImageUrl; i++) {
+    await new Promise((r) => setTimeout(r, 600));
+    const freshPost = await getOne<MemePost>('SELECT image_url FROM meme_posts WHERE id = ? LIMIT 1', [post.id]).catch(() => null);
+    if (freshPost?.image_url) {
+      effectiveImageUrl = String(freshPost.image_url).trim();
+      break;
+    }
+  }
+
+  if (!effectiveImageUrl) {
+    return { imageUrl: null, photoAttachment: null };
+  }
+
+  // 2. Ensure the image URL is recorded in file_storage (mirror if external and absent from file_storage)
+  if (effectiveImageUrl.startsWith('http')) {
+    const checkFileInDb = async (urlToCheck: string) => {
+      const normalized = urlToCheck.replace(/^https?:\/\/filestore\.pro-talk\.ru\//i, 'https://file.pro-talk.ru/tgf/');
+      return getOne<any>(
+        'SELECT id, url, original_url FROM file_storage WHERE url = ? OR original_url = ? OR url = ? OR original_url = ? ORDER BY id DESC LIMIT 1',
+        [urlToCheck, urlToCheck, normalized, normalized]
+      ).catch(() => null);
+    };
+
+    let storedRow = await checkFileInDb(effectiveImageUrl);
+    if (!storedRow) {
+      try {
+        const mirroredUrl = await mirrorRemoteImageToStorage(
+          effectiveImageUrl,
+          `meme_${post.target_audience}_${Date.now()}.png`,
+          `Мем-автопилот (${post.target_audience}): ${post.title || 'SAV AI'}`
+        );
+        if (mirroredUrl && mirroredUrl !== effectiveImageUrl) {
+          effectiveImageUrl = mirroredUrl;
+          await runSql('UPDATE meme_posts SET image_url = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?', [
+            effectiveImageUrl,
+            post.id
+          ]).catch(() => {});
+        }
+      } catch (mirrorErr: any) {
+        console.warn('[Meme Autopilot] Image DB mirror warning:', mirrorErr?.message || mirrorErr);
+      }
+
+      for (let waitIdx = 0; waitIdx < 4 && !storedRow; waitIdx++) {
+        storedRow = await checkFileInDb(effectiveImageUrl);
+        if (storedRow) break;
+        await new Promise((r) => setTimeout(r, 700));
+      }
+    }
+  }
+
+  // 3. Resolve binary image buffer from file_storage / gateway so Telegram Rich Message can attach hero_photo cleanly
+  let photoAttachment: { buffer: Buffer; filename: string; mimeType: string } | null = null;
+  for (let attempt = 0; attempt < 4 && !photoAttachment; attempt++) {
+    photoAttachment = await resolveImageAttachmentForRichMessage(effectiveImageUrl).catch(() => null);
+    if (photoAttachment && photoAttachment.buffer.length >= 200) break;
+    photoAttachment = null;
+    if (attempt < 3) {
+      await new Promise((r) => setTimeout(r, 700));
+    }
+  }
+
+  return { imageUrl: effectiveImageUrl, photoAttachment };
+}
+
+async function deliverMemeTelegramMessage(params: {
+  post: MemePost;
+  chatId: string;
+  botToken: string;
+  botUsername: string;
+  inlineButtons: any;
+  media: PersistedPostMedia;
+  isTest: boolean;
+  fallbackBotUsed?: boolean;
+}): Promise<{ ok: boolean; photoSent: boolean; unreachableChat?: boolean; error?: string }> {
+  const { post, chatId, botToken, botUsername, inlineButtons, media, isTest, fallbackBotUsed } = params;
+  const effectivePost: MemePost = { ...post, image_url: media.imageUrl || post.image_url };
+  const hasPhoto = Boolean(media.photoAttachment && media.photoAttachment.buffer.length >= 200);
+
+  const richHtml = formatMemeTelegramRichHtml(effectivePost, {
+    isTest,
+    adminChatId: chatId,
+    botUsername,
+    fallbackBotUsed,
+    hasPhoto
+  });
+  const captionHtml = formatMemeTelegramCaptionHtml(effectivePost, {
+    isTest,
+    adminChatId: chatId,
+    botUsername,
+    fallbackBotUsed
+  });
+
+  const richRes = await sendTelegramRichMessage({
+    chatId,
+    html: richHtml,
+    photoAttachment: media.photoAttachment,
+    replyMarkup: inlineButtons,
+    botToken,
+    timeoutMs: 30000
+  });
+
+  if (richRes.ok && (!effectivePost.image_url || richRes.photoSent)) {
+    return { ok: true, photoSent: richRes.photoSent };
+  }
+  if (richRes.unreachableChat) {
+    return { ok: false, photoSent: false, unreachableChat: true, error: richRes.error };
+  }
+
+  // Fallback to sendTelegramPhoto if Rich Message couldn't carry the image or failed
+  if (effectivePost.image_url && (!richRes.ok || !richRes.photoSent)) {
+    const photoRes = await sendTelegramPhoto({
+      chatId,
+      photoUrl: effectivePost.image_url,
+      caption: captionHtml,
+      parseMode: 'HTML',
+      replyMarkup: inlineButtons,
+      botToken,
+      timeoutMs: 25000
+    });
+    if (photoRes.ok) {
+      return { ok: true, photoSent: true };
+    }
+    if (/chat not found|bot was blocked|user is deactivated|can't initiate conversation|chat was deleted/i.test(photoRes.error || '')) {
+      return { ok: false, photoSent: false, unreachableChat: true, error: photoRes.error };
+    }
+  }
+
+  if (richRes.ok) {
+    return { ok: true, photoSent: richRes.photoSent };
+  }
+
+  const textRes = await sendTelegramMessage({
+    chatId,
+    text: captionHtml,
+    parseMode: 'HTML',
+    botToken,
+    replyMarkup: inlineButtons,
+    timeoutMs: 15000
+  });
+  const textOk = typeof textRes === 'object' ? Boolean((textRes as any)?.ok) : Boolean(textRes);
+  const textErr = typeof textRes === 'object' ? String((textRes as any)?.error || '') : '';
+  return {
+    ok: textOk,
+    photoSent: false,
+    unreachableChat: /chat not found|bot was blocked|user is deactivated|can't initiate conversation|chat was deleted/i.test(textErr),
+    error: textErr || richRes.error || 'Ошибка отправки в Telegram'
+  };
+}
+
 export async function sendTestPostToAdmin(
   postId: string,
   adminChatIdOverride?: string
-): Promise<{ success: boolean; error?: string }> {
+): Promise<{ success: boolean; error?: string; photoAttached?: boolean; usedBotUsername?: string }> {
   const post = await getOne<MemePost>('SELECT * FROM meme_posts WHERE id = ?', [postId]);
   if (!post) return { success: false, error: 'Пост не найден' };
 
   const config = await getMemeAutopilotConfigAsync();
-  const adminId = adminChatIdOverride || config.admin_telegram_id || '169262990';
+  const adminId = String(adminChatIdOverride || config.admin_telegram_id || '169262990').trim();
   const lockKey = `${postId}_${adminId}`;
 
   const lastSentTime = adminSendLock.get(lockKey);
@@ -271,28 +436,55 @@ export async function sendTestPostToAdmin(
   }
   adminSendLock.set(lockKey, now);
 
-  const { botToken, botUsername } = await getMemeBotCredentialsAsync(post.target_audience);
+  // Wait until image is persisted in file_storage / meme_posts and binary attachment is ready
+  const media = await ensurePostImagePersistedAndLoadAttachment(post);
+  const primaryCreds = await getMemeBotCredentialsAsync(post.target_audience);
   const inlineButtons = getMemeInlineKeyboard(post.target_audience);
-  const fullText = formatMemeRichMessage(post, { isTest: true, adminChatId: adminId, botUsername });
 
   try {
-    const res = await sendTelegramMessage({
+    let delivery = await deliverMemeTelegramMessage({
+      post,
       chatId: adminId,
-      text: fullText,
-      botToken,
-      replyMarkup: inlineButtons,
-      parseMode: 'HTML',
-      timeoutMs: 15000
+      botToken: primaryCreds.botToken,
+      botUsername: primaryCreds.botUsername,
+      inlineButtons,
+      media,
+      isTest: true,
+      fallbackBotUsed: false
     });
-    const isOk = typeof res === 'object' ? (res as any)?.ok : Boolean(res);
-    if (isOk) {
+    let usedBotUsername = primaryCreds.botUsername;
+
+    // If partner bot fails in admin DM (e.g. admin didn't press /start in partner bot), fallback to primary client bot so BOTH messages arrive!
+    if (!delivery.ok && post.target_audience === 'partners') {
+      const clientCreds = await getMemeBotCredentialsAsync('clients');
+      if (clientCreds.botToken && clientCreds.botToken !== primaryCreds.botToken) {
+        console.warn(
+          `[Meme Autopilot] Partner bot test delivery to ${adminId} failed (${delivery.error}); retrying via ${clientCreds.botUsername}`
+        );
+        delivery = await deliverMemeTelegramMessage({
+          post,
+          chatId: adminId,
+          botToken: clientCreds.botToken,
+          botUsername: `${primaryCreds.botUsername} -> ${clientCreds.botUsername}`,
+          inlineButtons,
+          media,
+          isTest: true,
+          fallbackBotUsed: true
+        });
+        if (delivery.ok) {
+          usedBotUsername = clientCreds.botUsername;
+        }
+      }
+    }
+
+    if (delivery.ok) {
       await runSql('UPDATE meme_posts SET admin_test_sent_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP WHERE id = ?', [
         postId
       ]);
-      return { success: true };
+      return { success: true, photoAttached: delivery.photoSent, usedBotUsername };
     }
     adminSendLock.delete(lockKey);
-    return { success: false, error: typeof res === 'object' ? (res as any)?.error : 'Ошибка отправки в Telegram' };
+    return { success: false, error: delivery.error || 'Ошибка отправки в Telegram', photoAttached: false, usedBotUsername };
   } catch (err: any) {
     adminSendLock.delete(lockKey);
     return { success: false, error: err.message };
@@ -398,6 +590,7 @@ export async function processPendingDeliveryQueue(): Promise<{
   let sentCount = 0;
   let blockedCount = 0;
   let failedCount = 0;
+  const mediaCache = new Map<string, PersistedPostMedia>();
 
   for (const item of dueItems) {
     const post = await getOne<MemePost>('SELECT * FROM meme_posts WHERE id = ?', [item.post_id]);
@@ -456,23 +649,29 @@ export async function processPendingDeliveryQueue(): Promise<{
       continue;
     }
 
-    const { botToken } = await getMemeBotCredentialsAsync(post.target_audience);
+    const { botToken, botUsername } = await getMemeBotCredentialsAsync(post.target_audience);
     const inlineButtons = getMemeInlineKeyboard(post.target_audience);
-    const messageText = formatMemeRichMessage(post, { isTest: false });
+
+    let postMedia = mediaCache.get(post.id);
+    if (!postMedia) {
+      postMedia = await ensurePostImagePersistedAndLoadAttachment(post);
+      mediaCache.set(post.id, postMedia);
+    }
 
     try {
       await new Promise(r => setTimeout(r, 2200));
-      const res = await sendTelegramMessage({
+      const delivery = await deliverMemeTelegramMessage({
+        post,
         chatId: item.telegram_id,
-        text: messageText,
         botToken,
-        replyMarkup: inlineButtons,
-        parseMode: 'HTML',
-        timeoutMs: 12000
+        botUsername,
+        inlineButtons,
+        media: postMedia,
+        isTest: false
       });
 
-      const isOk = typeof res === 'object' ? (res as any)?.ok : Boolean(res);
-      const errDesc = typeof res === 'object' ? String((res as any)?.error || '') : '';
+      const isOk = delivery.ok;
+      const errDesc = delivery.error || '';
 
       if (isOk) {
         sentCount++;
@@ -490,14 +689,14 @@ export async function processPendingDeliveryQueue(): Promise<{
             item.recipient_id,
             item.telegram_id,
             post.text_rich,
-            post.image_url,
+            postMedia.imageUrl || post.image_url,
             JSON.stringify(inlineButtons)
           ]
         );
         await runSql('UPDATE meme_posts SET recipients_sent = recipients_sent + 1, updated_at = CURRENT_TIMESTAMP WHERE id = ?', [
           post.id
         ]);
-      } else if (/bot was blocked|user is deactivated|chat not found|can't initiate conversation/i.test(errDesc)) {
+      } else if (delivery.unreachableChat || /bot was blocked|user is deactivated|chat not found|can't initiate conversation/i.test(errDesc)) {
         blockedCount++;
         await runSql("UPDATE meme_delivery_queue SET status = 'blocked', error_message = ? WHERE id = ?", [errDesc, item.id]);
         if (item.recipient_type === 'partner') {
@@ -546,7 +745,7 @@ export async function runMorningAutopilotGeneration(): Promise<{ clientPost: Mem
     isActive: true,
     step: 1,
     totalSteps: 3,
-    stageName: 'Запуск полного утреннего цикла 07:00 (Клиенты + Партнеры)',
+    stageName: 'Запуск утреннего цикла (Клиенты + Партнеры)',
     detail: 'Генерация мема для клиентов: единый JSON (текст, хуки, промпт 16:9)...',
     percent: 10,
     currentAudience: 'cycle',
@@ -562,31 +761,42 @@ export async function runMorningAutopilotGeneration(): Promise<{ clientPost: Mem
     const clientPost = await generateMemePost('clients');
     updateAutopilotProgress({
       lastClientPost: clientPost,
-      percent: 50,
-      stageName: 'Мем для клиентов готов',
+      percent: 45,
+      stageName: 'Мем для клиентов создан',
       detail: 'Генерация мема для партнеров: единый JSON + функция 621...'
     });
 
     const partnerPost = await generateMemePost('partners');
     updateAutopilotProgress({
       lastPartnerPost: partnerPost,
-      percent: 80,
-      stageName: 'Мем для партнеров готов',
-      detail: 'Отправка тестов администратору...'
+      percent: 78,
+      stageName: 'Ожидание сохранения картинок в БД и отправка 2 тестов админу',
+      detail: 'Проверка file_storage + отправка Rich-сообщений с фото (Клиенты + Партнеры)...'
     });
 
-    await sendTestPostToAdmin(clientPost.id, config.admin_telegram_id);
-    await new Promise(r => setTimeout(r, 2000));
-    await sendTestPostToAdmin(partnerPost.id, config.admin_telegram_id);
+    const clientTestRes = await sendTestPostToAdmin(clientPost.id, config.admin_telegram_id);
+    if (!clientTestRes.success) {
+      console.warn('[Meme Autopilot] Client admin test delivery failed:', clientTestRes.error);
+    }
+    await new Promise(r => setTimeout(r, 1500));
+    const partnerTestRes = await sendTestPostToAdmin(partnerPost.id, config.admin_telegram_id);
+    if (!partnerTestRes.success) {
+      console.warn('[Meme Autopilot] Partner admin test delivery failed:', partnerTestRes.error);
+    }
 
-    await schedulePostCascade(clientPost.id);
-    await schedulePostCascade(partnerPost.id);
+    if (config.is_active === 1) {
+      await schedulePostCascade(clientPost.id);
+      await schedulePostCascade(partnerPost.id);
+    }
 
     updateAutopilotProgress({
       isActive: false,
       step: 3,
       stageName: 'Утренний цикл успешно завершен',
-      detail: 'Оба мема созданы, тесты отправлены администратору, каскадная очередь запланирована',
+      detail:
+        config.is_active === 1
+          ? 'Оба мема созданы, 2 теста с фото отправлены администратору, очередь запланирована'
+          : 'Оба мема созданы, 2 теста с фото отправлены администратору (рассылка отключена)',
       percent: 100,
       currentAudience: 'cycle',
       completedAt: Date.now(),

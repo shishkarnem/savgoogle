@@ -26,10 +26,9 @@ import {
   UserCheck
 } from 'lucide-react';
 import { MarketplaceItem, ProductVariant } from '@/types';
-import { INITIAL_MARKETPLACE_ITEMS } from '@/data/marketplaceData';
 import { BusinessAuditModal, AuditSubmissionData } from '@/components/BusinessAuditModal';
 import GlobalFooter from '@/components/GlobalFooter';
-import { isProductSlugMatch, generateProductSlug } from '@/utils/slugUtils';
+import { generateProductSlug } from '@/utils/slugUtils';
 import { generateProductProposalPdf } from '@/utils/productProposalPdf';
 import { useToast } from '@/hooks/use-toast';
 import PageSeo, { buildBreadcrumbJsonLd, getCanonicalOrigin } from '@/components/common/PageSeo';
@@ -89,19 +88,7 @@ export const ProductDetailPage: React.FC = () => {
           }
         }
       } catch (err) {
-        console.warn('Could not fetch from backend API, checking local items:', err);
-      }
-
-      // Fallback to local
-      const found = INITIAL_MARKETPLACE_ITEMS.find(
-        p => isProductSlugMatch(p, idOrSlug || '')
-      );
-
-      if (found) {
-        setProduct(found);
-        if (found.variants && found.variants.length > 0) {
-          setSelectedVariant(found.variants[0]);
-        }
+        console.warn('Could not fetch from backend API:', err);
       }
       setLoading(false);
     }

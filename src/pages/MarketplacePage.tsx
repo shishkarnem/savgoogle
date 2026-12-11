@@ -24,7 +24,7 @@ import { RealisticSmokeBackdrop } from '../components/RealisticSmokeBackdrop';
 import { BusinessAuditModal } from '../components/BusinessAuditModal';
 import GlobalFooter from '../components/GlobalFooter';
 import { MarketplaceItem, ProductVariant } from '@/types';
-import { INITIAL_MARKETPLACE_ITEMS, MARKETPLACE_CATEGORIES, extractCategoriesFromItems } from '@/data/marketplaceData';
+import { extractCategoriesFromItems } from '@/utils/marketplaceCsv';
 import { generateProductSlug } from '@/utils/slugUtils';
 import MobileMarketplaceView from '@/components/mobile/MobileMarketplaceView';
 import PageSeo, { buildBreadcrumbJsonLd, getCanonicalOrigin } from '@/components/common/PageSeo';
@@ -107,8 +107,8 @@ export const MarketplacePage: React.FC = () => {
       }
 
       // Fallback only if database is completely empty or unavailable
-      setItems(INITIAL_MARKETPLACE_ITEMS);
-      setCategories(MARKETPLACE_CATEGORIES);
+      setItems([]);
+      setCategories(['Все']);
       setIsLoading(false);
     }
 

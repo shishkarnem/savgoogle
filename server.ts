@@ -13,6 +13,8 @@ import aiRoutes from "./backend/src/api/ai";
 import voiceAiRouter from "./backend/src/api/voiceAiRoutes";
 import proTalkDataRoutes, { proTalkFunctionsRouter } from "./backend/src/api/protalk";
 import blogRoutes from "./backend/src/api/blog/blogRoutes";
+import footerRoutes from "./backend/src/api/footer/footerRoutes";
+import { ensureChannelWebhookInBackground } from "./backend/src/api/blog/channelBlogSyncService";
 import telegramWebhookRoutes from "./backend/src/api/telegram/webhookRoutes";
 import {
   isSearchBot,
@@ -21,8 +23,24 @@ import {
   generateDynamicRobotsTxt,
   generateLlmsTxt,
   generateRssXml,
+  resolveSpaRouteStatus,
+  SUPPORTED_DOMAINS,
   INDEXNOW_KEY
 } from "./backend/src/services/seoPrerenderService";
+import { getStaticAssetFallback } from "./backend/src/services/seo/staticAssetFallback";
+
+function resolveRequestHost(req: express.Request): string {
+  const qHost = typeof req.query?.host === "string" ? req.query.host.trim().toLowerCase() : "";
+  if (qHost && SUPPORTED_DOMAINS.includes(qHost)) {
+    return qHost;
+  }
+  return (
+    req.get("x-forwarded-host") ||
+    req.get("x-original-host") ||
+    req.get("host") ||
+    "sav-ai.ru"
+  );
+}
 
 function loadOptionalDotEnv() {
   try {
@@ -77,6 +95,9 @@ async function startServer() {
       await getDb();
       console.log("[BD ProTalk] PostgreSQL database initialized successfully.");
       await initCronJobs();
+      if (isProductionMode) {
+        ensureChannelWebhookInBackground().catch(() => {});
+      }
     } catch (err) {
       console.error("[Backend Init Error]", err);
     }
@@ -99,6 +120,8 @@ async function startServer() {
   app.use("/api/admin/blog", blogRoutes);
   app.use("/api/v1/telegram", telegramWebhookRoutes);
   app.use("/api/telegram", telegramWebhookRoutes);
+  app.use("/api/v1", footerRoutes);
+  app.use("/api", footerRoutes);
   app.use("/api/v1", appRoutes);
   app.use("/api", appRoutes);
 
@@ -134,7 +157,7 @@ async function startServer() {
 
   // Dynamic Robots.txt endpoint tailored to current domain
   app.get("/robots.txt", (req, res) => {
-    const rawHost = req.get("x-forwarded-host") || req.get("host") || "sav-ai.ru";
+    const rawHost = resolveRequestHost(req);
     const robots = generateDynamicRobotsTxt(rawHost);
     res.header("Content-Type", "text/plain; charset=utf-8");
     res.send(robots);
@@ -143,7 +166,7 @@ async function startServer() {
   // Dynamic Sitemap.xml endpoint tailored to current domain
   app.get("/sitemap.xml", async (req, res) => {
     try {
-      const host = req.get("x-forwarded-host") || req.get("host") || "sav-ai.ru";
+      const host = resolveRequestHost(req);
       const xml = await generateSitemapXml(host);
       res.header("Content-Type", "application/xml; charset=utf-8");
       res.send(xml);
@@ -155,7 +178,7 @@ async function startServer() {
   // GEO / AI Search Engine manifest (/llms.txt and /.well-known/llms.txt)
   app.get(["/llms.txt", "/.well-known/llms.txt"], async (req, res) => {
     try {
-      const host = req.get("x-forwarded-host") || req.get("host") || "sav-ai.ru";
+      const host = resolveRequestHost(req);
       const content = await generateLlmsTxt(host, false);
       res.header("Content-Type", "text/plain; charset=utf-8");
       res.send(content);
@@ -167,7 +190,7 @@ async function startServer() {
   // Full Markdown AI Search Feed (/llms-full.txt)
   app.get("/llms-full.txt", async (req, res) => {
     try {
-      const host = req.get("x-forwarded-host") || req.get("host") || "sav-ai.ru";
+      const host = resolveRequestHost(req);
       const content = await generateLlmsTxt(host, true);
       res.header("Content-Type", "text/plain; charset=utf-8");
       res.send(content);
@@ -179,9 +202,12 @@ async function startServer() {
   // RSS 2.0 Feed (/rss.xml, /feed.xml)
   app.get(["/rss.xml", "/feed.xml"], async (req, res) => {
     try {
-      const host = req.get("x-forwarded-host") || req.get("host") || "sav-ai.ru";
-      const rss = await generateRssXml(host);
+      const host = resolveRequestHost(req);
+      const limit = typeof req.query?.limit === "string" ? parseInt(req.query.limit, 10) : undefined;
+      const category = typeof req.query?.category === "string" ? req.query.category : undefined;
+      const rss = await generateRssXml(host, { limit, category });
       res.header("Content-Type", "application/rss+xml; charset=utf-8");
+      res.header("Cache-Control", "no-cache, must-revalidate");
       res.send(rss);
     } catch {
       res.status(500).send("Error generating RSS feed");
@@ -202,7 +228,7 @@ async function startServer() {
     const userAgent = req.headers["user-agent"] || "";
     if (isSearchBot(userAgent)) {
       try {
-        const host = req.get("x-forwarded-host") || req.get("host") || "sav-ai.ru";
+        const host = resolveRequestHost(req);
         const { statusCode, html } = await renderSemanticHtmlForBot(req.path, host);
         return res.status(statusCode).header("Content-Type", "text/html; charset=utf-8").send(html);
       } catch (err) {
@@ -269,14 +295,60 @@ async function startServer() {
       );
     }
 
-    app.get("*all", (req, res, next) => {
+    app.use((req, res, next) => {
+      if (req.method !== "GET" && req.method !== "HEAD") return next();
+      const asset = getStaticAssetFallback(req.path);
+      if (!asset) return next();
+      res.setHeader("Content-Type", asset.mime);
+      if (req.path === "/manifest.webmanifest") {
+        res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate");
+      } else {
+        res.setHeader("Cache-Control", "public, max-age=604800");
+      }
+      if (req.method === "HEAD") {
+        res.setHeader("Content-Length", String(asset.buffer.length));
+        return res.status(200).end();
+      }
+      return res.status(200).send(asset.buffer);
+    });
+
+    app.get("*all", async (req, res, next) => {
       if (req.path.startsWith("/api") || req.path.startsWith("/file")) {
         return next();
       }
+      if (
+        req.path.startsWith("/assets/") ||
+        req.path.startsWith("/src/") ||
+        req.path.startsWith("/@") ||
+        req.path === "/dev-sw.js" ||
+        /\.(?:js|mjs|cjs|css|map|png|jpg|jpeg|webp|gif|svg|ico|woff2?|glb|mp4|webmanifest)$/i.test(req.path)
+      ) {
+        return res.status(404).end();
+      }
+      const statusCode = await resolveSpaRouteStatus(req.path).catch(() => 200);
+      res.status(statusCode);
       res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate");
       res.sendFile(distIndexPath);
     });
   } else {
+    const publicPath = path.join(process.cwd(), "public");
+    if (fs.existsSync(publicPath)) {
+      app.use(express.static(publicPath, { index: false }));
+    }
+
+    app.use((req, res, next) => {
+      if (req.method !== "GET" && req.method !== "HEAD") return next();
+      const asset = getStaticAssetFallback(req.path);
+      if (!asset) return next();
+      res.setHeader("Content-Type", asset.mime);
+      res.setHeader("Cache-Control", "public, max-age=604800");
+      if (req.method === "HEAD") {
+        res.setHeader("Content-Length", String(asset.buffer.length));
+        return res.status(200).end();
+      }
+      return res.status(200).send(asset.buffer);
+    });
+
     const { createServer: createViteServer } = await import("vite");
     const vite = await createViteServer({
       server: { middlewareMode: true, hmr: false },
@@ -288,10 +360,19 @@ async function startServer() {
         try {
           const result = await vite.transformRequest("/@vite/client");
           if (result && result.code) {
-            const patched = result.code.replace(
-              "transport.connect(createHMRHandler(handleMessage));",
-              "/* HMR WebSocket disabled */"
-            );
+            const patched = result.code
+              .replace(
+                "transport.connect(createHMRHandler(handleMessage));",
+                "/* HMR WebSocket disabled */"
+              )
+              .replace(
+                'else throw new Error("send was called before connect");',
+                "else return;"
+              )
+              .replace(
+                'else throw new Error("invoke was called before connect");',
+                "else return;"
+              );
             res.type("application/javascript").send(patched);
             return;
           }

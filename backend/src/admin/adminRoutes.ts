@@ -835,4 +835,62 @@ router.post('/app-version', async (req: Request, res: Response) => {
   }
 });
 
+// 15. Editable RSS AI Integration Instruction stored in BD ProTalk (site_text)
+router.get('/rss-instruction', async (_req: Request, res: Response) => {
+  try {
+    res.setHeader('Cache-Control', 'no-store');
+    const row = await getOne<{ ru: string; updated_at: string }>(
+      "SELECT ru, updated_at FROM site_text WHERE key = 'rss_ai_instruction' LIMIT 1"
+    );
+    res.json({
+      success: true,
+      content: row?.ru ? String(row.ru) : null,
+      updatedAt: row?.updated_at || null
+    });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+router.post('/rss-instruction', async (req: Request, res: Response) => {
+  try {
+    const { content, reset } = req.body || {};
+    if (reset === true) {
+      await runSql("DELETE FROM site_text WHERE key = 'rss_ai_instruction'");
+      return res.json({ success: true, reset: true, content: null, updatedAt: null });
+    }
+
+    const text = typeof content === 'string' ? content : '';
+    if (!text.trim()) {
+      return res.status(400).json({ success: false, error: 'Текст инструкции не может быть пустым' });
+    }
+
+    const existing = await getOne<{ id: string }>(
+      "SELECT id FROM site_text WHERE key = 'rss_ai_instruction' LIMIT 1"
+    );
+    if (existing) {
+      await runSql(
+        "UPDATE site_text SET ru = ?, olbanian = ?, updated_at = CURRENT_TIMESTAMP WHERE key = 'rss_ai_instruction'",
+        [text, text]
+      );
+    } else {
+      await runSql(
+        "INSERT INTO site_text (id, key, ru, olbanian, created_at, updated_at) VALUES ('rss_ai_instruction', 'rss_ai_instruction', ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)",
+        [text, text]
+      );
+    }
+
+    const updated = await getOne<{ updated_at: string }>(
+      "SELECT updated_at FROM site_text WHERE key = 'rss_ai_instruction' LIMIT 1"
+    );
+    res.json({
+      success: true,
+      content: text,
+      updatedAt: updated?.updated_at || new Date().toISOString()
+    });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
 export default router;

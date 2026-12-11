@@ -178,13 +178,146 @@ export function formatMemeRichMessage(
 
   if (options.isTest) {
     parts.push('');
-    parts.push('---');
     parts.push(
-      `_Тестовый предпросмотр для администратора (${options.adminChatId || '169262990'}) в ${options.botUsername || ''}_`
+      `Тестовый предпросмотр для администратора (${options.adminChatId || '169262990'}) · ${options.botUsername || ''}`
     );
   }
 
   return parts.join('\n');
+}
+
+function escapeTelegramHtml(input: string = ''): string {
+  return String(input || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function inlineMarkdownToTelegramHtml(raw: string = ''): string {
+  let out = escapeTelegramHtml(raw);
+  // Inline code
+  out = out.replace(/`([^`\n]+)`/g, '<code>$1</code>');
+  // Markdown links
+  out = out.replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+|tg:\/\/[^)\s]+)\)/g, '<a href="$2">$1</a>');
+  // Bold **...**
+  out = out.replace(/\*\*([^*]+?)\*\*/g, '<b>$1</b>');
+  // Underline __...__
+  out = out.replace(/(?<![a-zA-Z0-9_@])__([^_]+?)__(?![a-zA-Z0-9_])/g, '<u>$1</u>');
+  // Italic *...*
+  out = out.replace(/\*([^*\n]+?)\*/g, '<i>$1</i>');
+  // Italic _..._ only at word boundaries (never inside @bot_name)
+  out = out.replace(/(?<![a-zA-Z0-9_@\/])_([^_\n]+?)_(?![a-zA-Z0-9_])/g, '<i>$1</i>');
+  return out;
+}
+
+export function formatMemeTelegramRichHtml(
+  post: {
+    title?: string;
+    subtitle?: string | null;
+    text_rich: string;
+    image_url?: string | null;
+    target_audience: 'clients' | 'partners';
+  },
+  options: {
+    isTest?: boolean;
+    adminChatId?: string;
+    botUsername?: string;
+    fallbackBotUsed?: boolean;
+    hasPhoto?: boolean;
+  } = {}
+): string {
+  const { h1, h2, cleanText } = extractHooksForDisplay(post);
+  const audienceLabel = post.target_audience === 'partners' ? 'Партнёры' : 'Клиенты';
+  const blocks: string[] = [];
+
+  blocks.push(`<h3>${escapeTelegramHtml(h1)}</h3>`);
+
+  if (options.hasPhoto) {
+    blocks.push(`<figure><img src="tg://photo?id=hero_photo" alt="${escapeTelegramHtml(h1)}" /></figure>`);
+  }
+
+  if (h2) {
+    blocks.push(`<p><b>${escapeTelegramHtml(h2)}</b></p>`);
+  }
+
+  const normalizedBody = String(cleanText || '')
+    .replace(/\r\n/g, '\n')
+    .replace(/^\s*[-*_]{3,}\s*$/gm, '')
+    .trim();
+
+  const rawParagraphs = normalizedBody.split(/\n{2,}/);
+  for (const para of rawParagraphs) {
+    const lines = para
+      .split('\n')
+      .map((l) => l.trimEnd())
+      .filter((l) => l.trim().length > 0 && !/^[-*_]{3,}$/.test(l.trim()));
+    if (lines.length === 0) continue;
+
+    if (lines.every((l) => l.trim().startsWith('>'))) {
+      const inner = lines.map((l) => inlineMarkdownToTelegramHtml(l.trim().replace(/^>\s?/, ''))).join('\n');
+      blocks.push(`<blockquote>${inner}</blockquote>`);
+    } else {
+      const inner = lines.map((l) => inlineMarkdownToTelegramHtml(l.trim())).join('\n');
+      blocks.push(`<p>${inner}</p>`);
+    }
+  }
+
+  if (options.isTest) {
+    const adminId = escapeTelegramHtml(options.adminChatId || '169262990');
+    const botName = escapeTelegramHtml(
+      options.botUsername || (post.target_audience === 'partners' ? '@SAVPartnerBot' : '@SAV_AI_Sales_Bot')
+    );
+    const fbNote = options.fallbackBotUsed ? ' (отправлено через резервного бота)' : '';
+    blocks.push(`<p><i>🧪 Тест (${audienceLabel}) · ID ${adminId} · ${botName}${fbNote}</i></p>`);
+  }
+
+  return blocks.join('\n');
+}
+
+export function formatMemeTelegramCaptionHtml(
+  post: {
+    title?: string;
+    subtitle?: string | null;
+    text_rich: string;
+    image_url?: string | null;
+    target_audience: 'clients' | 'partners';
+  },
+  options: {
+    isTest?: boolean;
+    adminChatId?: string;
+    botUsername?: string;
+    fallbackBotUsed?: boolean;
+  } = {}
+): string {
+  const { h1, h2, cleanText } = extractHooksForDisplay(post);
+  const audienceLabel = post.target_audience === 'partners' ? 'Партнёры' : 'Клиенты';
+  const bodyLines = String(cleanText || '')
+    .replace(/\r\n/g, '\n')
+    .replace(/^\s*[-*_]{3,}\s*$/gm, '')
+    .split('\n')
+    .map((l) => {
+      const t = l.trim();
+      if (!t) return '';
+      if (t.startsWith('>')) {
+        return `<i>${inlineMarkdownToTelegramHtml(t.replace(/^>\s?/, ''))}</i>`;
+      }
+      return inlineMarkdownToTelegramHtml(t);
+    })
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+
+  const header = `<b>${escapeTelegramHtml(h1)}</b>${h2 ? `\n\n<b>${escapeTelegramHtml(h2)}</b>` : ''}`;
+  const footer = options.isTest
+    ? `\n\n<i>🧪 Тест (${audienceLabel}) · ID ${escapeTelegramHtml(options.adminChatId || '169262990')} · ${escapeTelegramHtml(options.botUsername || '')}${options.fallbackBotUsed ? ' (резервный бот)' : ''}</i>`
+    : '';
+
+  const maxBodyLen = Math.max(120, 980 - header.length - footer.length - 4);
+  const truncatedBody =
+    bodyLines.length > maxBodyLen ? `${bodyLines.slice(0, maxBodyLen - 3).trimEnd()}...` : bodyLines;
+
+  return `${header}\n\n${truncatedBody}${footer}`.slice(0, 1020);
 }
 
 const emailSendLog: number[] = [];

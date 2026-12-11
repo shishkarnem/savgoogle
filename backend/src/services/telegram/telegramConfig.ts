@@ -69,12 +69,14 @@ function mapTelegramConfigRow(cfg: any, defaultConfig: TelegramBotConfig): Teleg
 
 function pickPreferredTelegramConfigRow(rows: any[]): any | null {
   if (!Array.isArray(rows) || rows.length === 0) return null;
-  const activeRows = rows.filter(
+  const nonParserRows = rows.filter((r: any) => r && r.id !== 'blog_channel_parser_bot');
+  const candidateRows = nonParserRows.length > 0 ? nonParserRows : rows;
+  const activeRows = candidateRows.filter(
     (r: any) =>
       r &&
       (r.is_active === 1 || r.is_active === true || r.is_active === '1' || r.is_active === undefined || r.is_active === null)
   );
-  const pool = activeRows.length > 0 ? activeRows : rows;
+  const pool = activeRows.length > 0 ? activeRows : candidateRows;
   return pool.find((r: any) => r.id === 'sales_alert_bot') || pool[0];
 }
 

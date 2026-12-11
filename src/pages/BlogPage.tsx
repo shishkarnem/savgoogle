@@ -12,7 +12,8 @@ import {
   TrendingUp,
   Layers,
   X,
-  Bot
+  Bot,
+  Video
 } from 'lucide-react';
 import Header from '@/components/Header';
 import DevModeToggle from '@/components/DevModeToggle';
@@ -27,12 +28,18 @@ export interface BlogArticleSummary {
   title: string;
   excerpt: string;
   cover_image_url: string;
+  cover_video_url?: string | null;
+  cover_video_poster_url?: string | null;
   category: string;
   read_time_minutes: number;
   author_name: string;
   author_role: string;
   views_count: number;
   created_at: string;
+}
+
+function isVideoUrl(url?: string | null): boolean {
+  return typeof url === 'string' && /\.(mp4|webm|mov|m4v)(\?|#|$)/i.test(url.trim());
 }
 
 export const BlogPage: React.FC = () => {
@@ -255,6 +262,9 @@ export const BlogPage: React.FC = () => {
               const formattedDate = article.created_at
                 ? new Date(article.created_at).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' })
                 : '';
+              const videoCoverRaw =
+                article.cover_video_url ||
+                (isVideoUrl(article.cover_image_url) ? article.cover_image_url : null);
 
               return (
                 <motion.div
@@ -265,15 +275,35 @@ export const BlogPage: React.FC = () => {
                   className="rounded-3xl backdrop-blur-2xl bg-black/40 hover:bg-black/55 border border-white/20 hover:border-amber-400/50 p-5 flex flex-col justify-between transition-all duration-300 shadow-xl group"
                 >
                   <div className="space-y-4">
-                    {/* Cover Image */}
+                    {/* Cover Media (Video or Image) */}
                     <Link to={articleUrl} className="block relative w-full h-48 rounded-2xl overflow-hidden border border-white/15 bg-black/50">
-                      <img
-                        src={getDirectFileUrl(article.cover_image_url || DIRECT_ASSETS.STEAM_CITY_POSTER, DIRECT_ASSETS.STEAM_CITY_POSTER)}
-                        alt={article.title}
-                        referrerPolicy="no-referrer"
-                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                        loading="lazy"
-                      />
+                      {videoCoverRaw ? (
+                        <>
+                          <video
+                            src={getDirectFileUrl(videoCoverRaw, videoCoverRaw)}
+                            autoPlay
+                            muted
+                            loop
+                            playsInline
+                            preload="auto"
+                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                          />
+                          <span
+                            aria-label="Видеообложка"
+                            className="absolute top-2.5 right-2.5 w-8 h-8 rounded-full bg-black/70 border border-amber-400/50 flex items-center justify-center text-amber-300 pointer-events-none"
+                          >
+                            <Video className="w-4 h-4" />
+                          </span>
+                        </>
+                      ) : (
+                        <img
+                          src={getDirectFileUrl(article.cover_image_url || DIRECT_ASSETS.STEAM_CITY_POSTER, DIRECT_ASSETS.STEAM_CITY_POSTER)}
+                          alt={article.title}
+                          referrerPolicy="no-referrer"
+                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                          loading="lazy"
+                        />
+                      )}
                       <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent pointer-events-none" />
                     </Link>
 

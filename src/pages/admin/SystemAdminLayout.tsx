@@ -25,8 +25,10 @@ import {
   ExternalLink,
   Edit3,
   BookOpen,
+  Rss,
   Check,
-  X
+  X,
+  LayoutGrid
 } from 'lucide-react';
 import { toast } from 'sonner';
 import PageSeo from '@/components/common/PageSeo';
@@ -189,6 +191,20 @@ export const SystemAdminLayout: React.FC<SystemAdminLayoutProps> = ({
       label: 'Конструктор блога',
       icon: BookOpen,
       badge: 'Статьи',
+      isExternal: false
+    },
+    {
+      to: '/system-admin/rss',
+      label: 'Инструкция RSS',
+      icon: Rss,
+      badge: 'Для ИИ',
+      isExternal: false
+    },
+    {
+      to: '/system-admin/footer',
+      label: 'Кнопки подвала',
+      icon: LayoutGrid,
+      badge: 'Облако',
       isExternal: false
     },
     {

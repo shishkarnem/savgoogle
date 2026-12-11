@@ -33,6 +33,8 @@ interface ArticleData {
   excerpt: string;
   content_markdown: string;
   cover_image_url: string;
+  cover_video_url?: string | null;
+  cover_video_poster_url?: string | null;
   category: string;
   read_time_minutes: number;
   author_name: string;
@@ -43,6 +45,10 @@ interface ArticleData {
   views_count: number;
   created_at: string;
   updated_at?: string;
+}
+
+function isVideoUrl(url?: string | null): boolean {
+  return typeof url === 'string' && /\.(mp4|webm|mov|m4v)(\?|#|$)/i.test(url.trim());
 }
 
 export const BlogPostPage: React.FC = () => {
@@ -132,7 +138,12 @@ export const BlogPostPage: React.FC = () => {
 
   const origin = getCanonicalOrigin();
   const articleCoverUrl = article
-    ? getDirectFileUrl(article.cover_image_url || DIRECT_ASSETS.STEAM_CITY_POSTER, DIRECT_ASSETS.STEAM_CITY_POSTER)
+    ? getDirectFileUrl(
+        (!isVideoUrl(article.cover_image_url) ? article.cover_image_url : null) ||
+          article.cover_video_poster_url ||
+          DIRECT_ASSETS.STEAM_CITY_POSTER,
+        DIRECT_ASSETS.STEAM_CITY_POSTER
+      )
     : DIRECT_ASSETS.STEAM_CITY_POSTER;
   const articlePath = article ? `/blog/${encodeURIComponent(article.slug)}` : `/blog/${slug || ''}`;
 
@@ -346,19 +357,6 @@ export const BlogPostPage: React.FC = () => {
                   </div>
                 </div>
               </div>
-
-              {/* Cover Image */}
-              {article.cover_image_url && (
-                <div className="relative w-full rounded-2xl overflow-hidden border border-white/20 bg-black/60 shadow-xl mt-4">
-                  <img
-                    src={getDirectFileUrl(article.cover_image_url, DIRECT_ASSETS.STEAM_CITY_POSTER)}
-                    alt={article.title}
-                    loading="eager"
-                    referrerPolicy="no-referrer"
-                    className="block w-full max-h-[460px] object-cover"
-                  />
-                </div>
-              )}
             </div>
 
             {/* Markdown Body in Liquid Glass Container (solid translucent layer prevents Chromium backdrop-filter texture drops on tall articles) */}

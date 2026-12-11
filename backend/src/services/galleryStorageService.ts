@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
@@ -148,7 +149,121 @@ export interface SaveToGalleryResult {
   localPath: string;
   sizeBytes: number;
   sizeFormatted: string;
+  deduplicated?: boolean;
 }
+
+export function computeBufferHash16(buffer: Buffer): string {
+  return crypto.createHash('sha256').update(buffer).digest('hex').slice(0, 16);
+}
+
+function appendTagsToDescription(baseDescription: string | undefined, tags: string[]): string | null {
+  let desc = (baseDescription || '').trim();
+  for (const tag of tags) {
+    const cleanTag = tag.trim();
+    if (!cleanTag) continue;
+    if (!desc) {
+      desc = cleanTag;
+    } else if (!desc.includes(cleanTag)) {
+      desc = `${desc} ${cleanTag}`;
+    }
+  }
+  return desc || null;
+}
+
+function mapExistingRowToGalleryResult(row: any, fallbackFilename: string, fallbackSize: number, baseUrl?: string): SaveToGalleryResult {
+  const base = getPublicAppBaseUrl(baseUrl);
+  const existingFileKey = String(row.file_key || generateFileKey(8));
+  const existingFilename = String(row.filename || row.name || fallbackFilename);
+  const existingSlug = String(row.slug || transliterateFilename(existingFilename));
+  const resolvedSize = Number(row.size_bytes || row.file_size || fallbackSize || 0);
+  const cloud = normalizeFileUrl(row.url || row.original_url || '');
+  const shortUrl = row.id ? `/file/${row.id}/${existingSlug}` : `/file/${existingFileKey}/${existingSlug}`;
+  const galleryUrl = `${base}${shortUrl}`;
+  return {
+    fileId: row.id ? Number(row.id) : null,
+    fileKey: existingFileKey,
+    slug: existingSlug,
+    filename: existingFilename,
+    directCloudUrl: cloud || galleryUrl,
+    galleryUrl,
+    shortUrl,
+    localPath: '',
+    sizeBytes: resolvedSize,
+    sizeFormatted: formatFileSize(resolvedSize),
+    deduplicated: true
+  };
+}
+
+export async function findExistingGalleryFile(options: {
+  shaTag?: string;
+  tgUidTag?: string;
+  filename?: string;
+  mimeType?: string;
+  sizeBytes?: number;
+  allowNameSizeFallback?: boolean;
+}): Promise<any | null> {
+  const { shaTag, tgUidTag, filename, mimeType, sizeBytes, allowNameSizeFallback } = options;
+
+  // 1. Exact content hash + size match (zero false positives across any filename)
+  if (shaTag && sizeBytes && sizeBytes > 0) {
+    const bySha = await getOne<any>(
+      `SELECT id, file_key, slug, filename, name, url, original_url, size_bytes, file_size, mime_type, description
+       FROM file_storage
+       WHERE (size_bytes = ? OR file_size = ?)
+         AND description LIKE ?
+         AND (url LIKE 'https://%' OR original_url LIKE 'https://%')
+       ORDER BY id ASC
+       LIMIT 1`,
+      [sizeBytes, sizeBytes, `%${shaTag}%`]
+    ).catch(() => null);
+    if (bySha?.id) return bySha;
+  }
+
+  // 2. Exact Telegram file_unique_id tag match
+  if (tgUidTag) {
+    const byTgUid = await getOne<any>(
+      `SELECT id, file_key, slug, filename, name, url, original_url, size_bytes, file_size, mime_type, description
+       FROM file_storage
+       WHERE description LIKE ?
+         AND (url LIKE 'https://%' OR original_url LIKE 'https://%')
+       ORDER BY id ASC
+       LIMIT 1`,
+      [`%${tgUidTag}%`]
+    ).catch(() => null);
+    if (byTgUid?.id) return byTgUid;
+  }
+
+  // 3. Deterministic filename + exact byte size + mime_type (catches legacy rows saved before sha256 tagging)
+  if (allowNameSizeFallback && filename && sizeBytes && sizeBytes > 0) {
+    const byNameSize = mimeType
+      ? await getOne<any>(
+          `SELECT id, file_key, slug, filename, name, url, original_url, size_bytes, file_size, mime_type, description
+           FROM file_storage
+           WHERE (name = ? OR filename = ?)
+             AND (size_bytes = ? OR file_size = ?)
+             AND mime_type = ?
+             AND (url LIKE 'https://%' OR original_url LIKE 'https://%')
+           ORDER BY id ASC
+           LIMIT 1`,
+          [filename, filename, sizeBytes, sizeBytes, mimeType]
+        ).catch(() => null)
+      : await getOne<any>(
+          `SELECT id, file_key, slug, filename, name, url, original_url, size_bytes, file_size, mime_type, description
+           FROM file_storage
+           WHERE (name = ? OR filename = ?)
+             AND (size_bytes = ? OR file_size = ?)
+             AND (url LIKE 'https://%' OR original_url LIKE 'https://%')
+           ORDER BY id ASC
+           LIMIT 1`,
+          [filename, filename, sizeBytes, sizeBytes]
+        ).catch(() => null);
+    if (byNameSize?.id) return byNameSize;
+  }
+
+  return null;
+}
+
+const inFlightGallerySaves = new Map<string, Promise<SaveToGalleryResult>>();
 
 export function isValidPdfBuffer(buf: Buffer | null | undefined): buf is Buffer {
   if (!buf || !Buffer.isBuffer(buf) || buf.length < 200) return false;
@@ -220,11 +335,43 @@ export async function saveBufferToGallery(options: {
   baseUrl?: string;
   preserveAlpha?: boolean;
   uploadToken?: string;
+  dedupeByNameAndSize?: boolean;
 }): Promise<SaveToGalleryResult> {
   if (!options.buffer || options.buffer.length === 0) {
     throw new Error('Cannot save empty file buffer to gallery');
   }
 
+  const shaHash = computeBufferHash16(options.buffer);
+  const flightKey = `sha:${shaHash}:${options.buffer.length}`;
+  const existingFlight = inFlightGallerySaves.get(flightKey);
+  if (existingFlight) {
+    return existingFlight;
+  }
+
+  const promise = performSaveBufferToGallery(options, shaHash).finally(() => {
+    if (inFlightGallerySaves.get(flightKey) === promise) {
+      inFlightGallerySaves.delete(flightKey);
+    }
+  });
+  inFlightGallerySaves.set(flightKey, promise);
+  return promise;
+}
+
+async function performSaveBufferToGallery(
+  options: {
+    buffer: Buffer;
+    filename: string;
+    mimeType: string;
+    folderId?: number | null;
+    ownerId?: string;
+    description?: string;
+    baseUrl?: string;
+    preserveAlpha?: boolean;
+    uploadToken?: string;
+    dedupeByNameAndSize?: boolean;
+  },
+  shaHash: string
+): Promise<SaveToGalleryResult> {
   const filename = (options.filename || `file_${Date.now()}`).trim();
   const mimeType = options.mimeType || 'application/octet-stream';
   const effectiveFolderId = detectDefaultFolderId(filename, mimeType, options.folderId);
@@ -234,6 +381,30 @@ export async function saveBufferToGallery(options: {
   const preserveAlpha = options.preserveAlpha !== false;
   const ownerId = options.ownerId && String(options.ownerId).trim() ? String(options.ownerId).trim() : '169262990';
   const uploadToken = options.uploadToken || DEFAULT_UPLOAD_TOKEN;
+
+  const shaTag = `[sha256:${shaHash}]`;
+  const tgUidMatch = (options.description || '').match(/\[tg_uid:[^\]]+\]/);
+  const tgUidTag = tgUidMatch ? tgUidMatch[0] : undefined;
+  const allowNameSizeFallback = Boolean(
+    options.dedupeByNameAndSize ||
+      filename.startsWith('tg_') ||
+      filename.startsWith('ai_seller_') ||
+      (options.description || '').startsWith('Telegram')
+  );
+  const finalDescription = appendTagsToDescription(options.description, [shaTag]);
+
+  // 1. Pre-upload deduplication check (saves bandwidth & prevents duplicate files on ProTalk gateway)
+  const preExisting = await findExistingGalleryFile({
+    shaTag,
+    tgUidTag,
+    filename,
+    mimeType,
+    sizeBytes,
+    allowNameSizeFallback
+  });
+  if (preExisting?.id) {
+    return mapExistingRowToGalleryResult(preExisting, filename, sizeBytes, base);
+  }
 
   const cloudUrl = await uploadToProTalkGateway(
     options.buffer,
@@ -245,28 +416,25 @@ export async function saveBufferToGallery(options: {
 
   if (cloudUrl) {
     const existingByUrl = await getOne<any>(
-      'SELECT id, file_key, slug, filename, name, url, original_url FROM file_storage WHERE url = ? OR original_url = ? LIMIT 1',
+      'SELECT id, file_key, slug, filename, name, url, original_url, size_bytes, file_size FROM file_storage WHERE url = ? OR original_url = ? LIMIT 1',
       [cloudUrl, cloudUrl]
     ).catch(() => null);
 
     if (existingByUrl?.id) {
-      const existingFileKey = String(existingByUrl.file_key || generateFileKey(8));
-      const existingSlug = String(existingByUrl.slug || transliterateFilename(filename));
-      const existingFilename = String(existingByUrl.filename || existingByUrl.name || filename);
-      const shortUrl = `/file/${existingByUrl.id}/${existingSlug}`;
-      const galleryUrl = `${base}${shortUrl}`;
-      return {
-        fileId: Number(existingByUrl.id),
-        fileKey: existingFileKey,
-        slug: existingSlug,
-        filename: existingFilename,
-        directCloudUrl: cloudUrl,
-        galleryUrl,
-        shortUrl,
-        localPath: '',
-        sizeBytes,
-        sizeFormatted
-      };
+      return mapExistingRowToGalleryResult(existingByUrl, filename, sizeBytes, base);
+    }
+
+    // 2. Post-upload cross-process race guard: re-check if another instance finished inserting the same file while we uploaded
+    const raceExisting = await findExistingGalleryFile({
+      shaTag,
+      tgUidTag,
+      filename,
+      mimeType,
+      sizeBytes,
+      allowNameSizeFallback
+    });
+    if (raceExisting?.id) {
+      return mapExistingRowToGalleryResult(raceExisting, filename, sizeBytes, base);
     }
   }
 
@@ -314,7 +482,7 @@ export async function saveBufferToGallery(options: {
     preserveAlpha,
     effectiveFolderId,
     ownerId,
-    options.description || null
+    finalDescription
   ];
 
   try {
@@ -372,7 +540,8 @@ export async function saveBufferToGallery(options: {
     shortUrl,
     localPath,
     sizeBytes,
-    sizeFormatted
+    sizeFormatted,
+    deduplicated: false
   };
 }
 

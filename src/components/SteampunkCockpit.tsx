@@ -16,7 +16,7 @@ import RealisticSmokeBackdrop from './RealisticSmokeBackdrop';
 import Rivets from './Rivets';
 import { AudioField } from './AudioField';
 import { MiniAudioField } from './MiniAudioField';
-import { AlgorithmItem } from '@/data/algorithmsData';
+import { AlgorithmItem } from '@/types';
 import { getOrGenerateUID } from '@/lib/uidHelper';
 import MobileScreenSwitcher, { MobileScreenItem } from './mobile/MobileScreenSwitcher';
 

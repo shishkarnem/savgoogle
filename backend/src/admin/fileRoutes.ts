@@ -4,7 +4,7 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { getAll, getOne, runSql, saveDb } from '../db/database';
-import { syncFileStorageSequence } from '../services/galleryStorageService';
+import { computeBufferHash16, findExistingGalleryFile, syncFileStorageSequence } from '../services/galleryStorageService';
 
 const TEMP_FALLBACK_UPLOADS_DIR = path.join(os.tmpdir(), 'sav_uploads');
 
@@ -309,6 +309,38 @@ router.post(['/api/admin/files/upload', '/api/files/upload'], upload.single('fil
     const effectiveFolderId = detectDefaultFolderId(fileName, mimeType, folder_id);
     const slug = await generateUniqueSlug(fileName);
 
+    const sizeBytes = req.file.size || req.file.buffer.length || 0;
+    const shaTag = req.file.buffer?.length ? `[sha256:${computeBufferHash16(req.file.buffer)}]` : '';
+    const existingByHash = shaTag
+      ? await findExistingGalleryFile({
+          shaTag,
+          filename: fileName,
+          mimeType,
+          sizeBytes,
+          allowNameSizeFallback: false
+        })
+      : null;
+
+    if (existingByHash?.id) {
+      const resolvedSlug = existingByHash.slug || slug;
+      const origin = getOrigin(req);
+      const existingUrl = existingByHash.url || existingByHash.original_url || '';
+      return res.json({
+        success: true,
+        deduplicated: true,
+        file: {
+          ...existingByHash,
+          slug: resolvedSlug,
+          direct_url: existingUrl,
+          proxy_url: `/file/${existingByHash.id}/${resolvedSlug}`,
+          short_url: `/file/${existingByHash.id}/${resolvedSlug}`,
+          short_key_url: `/file/${existingByHash.file_key}/${resolvedSlug}`,
+          full_url: `${origin}/file/${existingByHash.id}/${resolvedSlug}`,
+          full_key_url: `${origin}/file/${existingByHash.file_key}/${resolvedSlug}`
+        }
+      });
+    }
+
     // Генерация уникального 8-значного ключа для плейсхолдера {{fileKey}}
     const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
     let fileKey = '';
@@ -369,15 +401,17 @@ router.post(['/api/admin/files/upload', '/api/files/upload'], upload.single('fil
       remoteUrl = remoteUrl.replace(/^https?:\/\/filestore\.pro-talk\.ru\//i, 'https://file.pro-talk.ru/tgf/');
     }
 
-    const sizeBytes = req.file.size || req.file.buffer.length || 0;
     const sizeFormatted = sizeBytes < 1024 ? `${sizeBytes} B` : sizeBytes < 1048576 ? `${(sizeBytes / 1024).toFixed(1)} KB` : `${(sizeBytes / 1048576).toFixed(2)} MB`;
 
     let created = remoteUrl.startsWith('http') ? await findExistingFileByUrl(remoteUrl) : null;
+    if (!created?.id && shaTag) {
+      created = await findExistingGalleryFile({ shaTag, filename: fileName, mimeType, sizeBytes, allowNameSizeFallback: false });
+    }
     if (!created?.id) {
       await insertFileRowSafely(
-        `INSERT INTO file_storage (id, file_key, name, filename, slug, url, original_url, mime_type, file_size, size_bytes, size_formatted, preserve_alpha, folder_id)
-         VALUES (nextval('file_storage_id_seq'), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, true, ?)
-         ON CONFLICT (url) DO UPDATE SET updated_at = CURRENT_TIMESTAMP`,
+        `INSERT INTO file_storage (id, file_key, name, filename, slug, url, original_url, mime_type, file_size, size_bytes, size_formatted, preserve_alpha, folder_id, description)
+         VALUES (nextval('file_storage_id_seq'), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, true, ?, ?)
+         ON CONFLICT (url) DO UPDATE SET updated_at = CURRENT_TIMESTAMP, description = COALESCE(EXCLUDED.description, file_storage.description)`,
         [
           fileKey,
           fileName,
@@ -389,7 +423,8 @@ router.post(['/api/admin/files/upload', '/api/files/upload'], upload.single('fil
           sizeBytes,
           sizeBytes,
           sizeFormatted,
-          effectiveFolderId
+          effectiveFolderId,
+          shaTag || null
         ]
       );
 
@@ -436,6 +471,38 @@ router.post('/api/admin/files/upload-url', async (req: Request, res: Response) =
     const effectiveFolderId = detectDefaultFolderId(detectedName, contentType, folder_id);
     const slug = await generateUniqueSlug(detectedName);
 
+    const sizeBytes = buffer.length || 0;
+    const shaTag = buffer.length ? `[sha256:${computeBufferHash16(buffer)}]` : '';
+    const existingByHash = shaTag
+      ? await findExistingGalleryFile({
+          shaTag,
+          filename: detectedName,
+          mimeType: contentType,
+          sizeBytes,
+          allowNameSizeFallback: false
+        })
+      : null;
+
+    if (existingByHash?.id) {
+      const resolvedSlug = existingByHash.slug || slug;
+      const origin = getOrigin(req);
+      const existingUrl = existingByHash.url || existingByHash.original_url || '';
+      return res.json({
+        success: true,
+        deduplicated: true,
+        file: {
+          ...existingByHash,
+          slug: resolvedSlug,
+          direct_url: existingUrl,
+          proxy_url: `/file/${existingByHash.id}/${resolvedSlug}`,
+          short_url: `/file/${existingByHash.id}/${resolvedSlug}`,
+          short_key_url: `/file/${existingByHash.file_key}/${resolvedSlug}`,
+          full_url: `${origin}/file/${existingByHash.id}/${resolvedSlug}`,
+          full_key_url: `${origin}/file/${existingByHash.file_key}/${resolvedSlug}`
+        }
+      });
+    }
+
     // Загружаем в ProTalk через рабочий шлюз UPLOAD_URL
     const formData = new FormData();
     const blob = new Blob([buffer], { type: contentType });
@@ -467,8 +534,6 @@ router.post('/api/admin/files/upload-url', async (req: Request, res: Response) =
       console.warn('[upload-url] primary gateway note:', e);
     }
 
-
-
     if (!remoteUrl) {
       remoteUrl = url; // fallback to source URL
     }
@@ -478,15 +543,17 @@ router.post('/api/admin/files/upload-url', async (req: Request, res: Response) =
     let fileKey = '';
     for (let i = 0; i < 8; i++) fileKey += chars.charAt(Math.floor(Math.random() * chars.length));
 
-    const sizeBytes = buffer.length || 0;
     const sizeFormatted = sizeBytes < 1024 ? `${sizeBytes} B` : sizeBytes < 1048576 ? `${(sizeBytes / 1024).toFixed(1)} KB` : `${(sizeBytes / 1048576).toFixed(2)} MB`;
 
     let created = await findExistingFileByUrl(remoteUrl);
+    if (!created?.id && shaTag) {
+      created = await findExistingGalleryFile({ shaTag, filename: detectedName, mimeType: contentType, sizeBytes, allowNameSizeFallback: false });
+    }
     if (!created?.id) {
       await insertFileRowSafely(
-        `INSERT INTO file_storage (id, file_key, name, filename, slug, url, original_url, mime_type, file_size, size_bytes, size_formatted, preserve_alpha, folder_id)
-         VALUES (nextval('file_storage_id_seq'), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, true, ?)
-         ON CONFLICT (url) DO UPDATE SET updated_at = CURRENT_TIMESTAMP`,
+        `INSERT INTO file_storage (id, file_key, name, filename, slug, url, original_url, mime_type, file_size, size_bytes, size_formatted, preserve_alpha, folder_id, description)
+         VALUES (nextval('file_storage_id_seq'), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, true, ?, ?)
+         ON CONFLICT (url) DO UPDATE SET updated_at = CURRENT_TIMESTAMP, description = COALESCE(EXCLUDED.description, file_storage.description)`,
         [
           fileKey,
           detectedName,
@@ -498,7 +565,8 @@ router.post('/api/admin/files/upload-url', async (req: Request, res: Response) =
           sizeBytes,
           sizeBytes,
           sizeFormatted,
-          effectiveFolderId
+          effectiveFolderId,
+          shaTag || null
         ]
       );
 

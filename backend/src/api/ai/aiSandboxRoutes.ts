@@ -1,6 +1,6 @@
 import { Router, Request, Response } from 'express';
-import { executeProTalkRun } from '../../db/protalk/client';
-import { getAll, runSql } from '../../db/database';
+import { executeProTalkQuery, executeProTalkRun } from '../../db/protalk/client';
+import { executeQuery, runSql } from '../../db/database';
 import {
   sendProTalkMessageAsync,
   getProTalkLastReply,
@@ -266,22 +266,50 @@ router.post('/retargeting/track', async (req: Request, res: Response) => {
   }
 });
 
+const RETARGETING_PIXEL_IDS = new Set(['yandex_metrika_id', 'vk_pixel_id', 'gtag_id']);
+let retargetingPixelsCache: { pixels: Record<string, string>; expiresAt: number } | null = null;
+const RETARGETING_CACHE_TTL_MS = 5 * 60 * 1000;
+
+function getEnvPixels(): Record<string, string> {
+  const map: Record<string, string> = {};
+  if (process.env.YANDEX_METRIKA_ID) map.yandex_metrika_id = process.env.YANDEX_METRIKA_ID;
+  if (process.env.VK_PIXEL_ID) map.vk_pixel_id = process.env.VK_PIXEL_ID;
+  if (process.env.GTAG_ID) map.gtag_id = process.env.GTAG_ID;
+  return map;
+}
+
 router.get('/retargeting/config', async (_req: Request, res: Response) => {
   try {
-    const map: Record<string, string> = {};
-    if (process.env.YANDEX_METRIKA_ID) map.yandex_metrika_id = process.env.YANDEX_METRIKA_ID;
-    if (process.env.VK_PIXEL_ID) map.vk_pixel_id = process.env.VK_PIXEL_ID;
-    if (process.env.GTAG_ID) map.gtag_id = process.env.GTAG_ID;
+    const now = Date.now();
+    if (retargetingPixelsCache && retargetingPixelsCache.expiresAt > now) {
+      return res.json({ success: true, pixels: retargetingPixelsCache.pixels });
+    }
 
-    const rows = await getAll<{ id?: string; token?: string }>(
-      `SELECT id, token FROM bot_settings WHERE id IN ('yandex_metrika_id', 'vk_pixel_id', 'gtag_id')`
-    ).catch(() => []);
+    const map = getEnvPixels();
+    const preloaded = executeQuery<{ id?: string; token?: string }>('SELECT * FROM bot_settings');
+    if (Array.isArray(preloaded) && preloaded.length > 0) {
+      for (const r of preloaded) {
+        if (r?.id && RETARGETING_PIXEL_IDS.has(r.id) && r?.token) {
+          map[r.id] = String(r.token);
+        }
+      }
+      retargetingPixelsCache = { pixels: map, expiresAt: now + RETARGETING_CACHE_TTL_MS };
+      return res.json({ success: true, pixels: map });
+    }
+
+    const rows = await executeProTalkQuery<{ id?: string; token?: string }>(
+      `SELECT id, token FROM bot_settings WHERE id IN ('yandex_metrika_id', 'vk_pixel_id', 'gtag_id')`,
+      [],
+      { timeoutMs: 12000, retries: 2, silentOnError: true }
+    );
+
     for (const r of rows || []) {
       if (r?.id && r?.token) map[r.id] = String(r.token);
     }
-    res.json({ success: true, pixels: map });
+    retargetingPixelsCache = { pixels: map, expiresAt: now + RETARGETING_CACHE_TTL_MS };
+    return res.json({ success: true, pixels: map });
   } catch {
-    res.json({ success: true, pixels: {} });
+    return res.json({ success: true, pixels: retargetingPixelsCache?.pixels || getEnvPixels() });
   }
 });
 

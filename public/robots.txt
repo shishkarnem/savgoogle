@@ -1,0 +1,47 @@
+# Robots.txt for SAV AI / SAVBOT Ecosystem
+# Default primary indexed domain: https://savbot.ru
+# Express server dynamically serves domain-specific Host & Sitemap for each active domain:
+# savbot.ru, sav-ai.ru, aisav.ru, ai-greenland.ru, aisav.online
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /admin
+Disallow: /system-admin
+Disallow: /ai-seller/result
+Disallow: /experts/history
+
+User-agent: Yandex
+Allow: /
+Disallow: /api/
+Disallow: /admin
+Disallow: /system-admin
+Disallow: /ai-seller/result
+Disallow: /experts/history
+Clean-param: ref&source&startapp&utm_source&utm_medium&utm_campaign&utm_content&utm_term&fbclid&yclid /
+
+User-agent: Googlebot
+Allow: /
+
+User-agent: Google-Extended
+Allow: /
+
+User-agent: Bingbot
+Allow: /
+
+User-agent: GPTBot
+Allow: /
+
+User-agent: OAI-SearchBot
+Allow: /
+
+User-agent: ChatGPT-User
+Allow: /
+
+User-agent: ClaudeBot
+Allow: /
+
+User-agent: PerplexityBot
+Allow: /
+
+Host: https://savbot.ru
+Sitemap: https://savbot.ru/sitemap.xml

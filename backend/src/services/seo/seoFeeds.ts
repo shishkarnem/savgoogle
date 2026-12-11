@@ -32,10 +32,9 @@ Allow: /
 Disallow: /api/
 Disallow: /admin
 Disallow: /system-admin
+Disallow: /ai-seller/result
+Disallow: /experts/history
 Clean-param: ref&source&startapp&utm_source&utm_medium&utm_campaign&utm_content&utm_term&fbclid&yclid /
-
-User-agent: YandexBot
-Allow: /
 
 # Google & Bing Search
 User-agent: Googlebot
@@ -151,7 +150,8 @@ export async function generateSitemapXml(host: string = 'sav-ai.ru'): Promise<st
       .map((a: any) => {
         if (a.category) categorySet.add(String(a.category).trim());
         const lastmod = String(a.updated_at || a.created_at || now).split('T')[0];
-        const imgTag = a.cover_image_url && /^https?:\/\//i.test(a.cover_image_url)
+        const isVidCover = typeof a.cover_image_url === 'string' && /\.(mp4|webm|mov|m4v)(\?|#|$)/i.test(a.cover_image_url.trim());
+        const imgTag = a.cover_image_url && /^https?:\/\//i.test(a.cover_image_url) && !isVidCover
           ? `\n      <image:image><image:loc>${escapeHtml(a.cover_image_url)}</image:loc><image:title>${escapeHtml(a.title || '')}</image:title></image:image>`
           : '';
         return `
@@ -275,46 +275,202 @@ export async function generateLlmsTxt(host: string = 'sav-ai.ru', full: boolean 
   return lines.join('\n');
 }
 
+function escapeCdata(value: string = ''): string {
+  return String(value ?? '').replace(/\]\]>/g, ']]]]><![CDATA[>');
+}
+
+function guessMimeType(url: string, fallback: string = 'image/jpeg'): string {
+  const clean = url.split('?')[0].toLowerCase();
+  if (clean.endsWith('.png')) return 'image/png';
+  if (clean.endsWith('.webp')) return 'image/webp';
+  if (clean.endsWith('.gif')) return 'image/gif';
+  if (clean.endsWith('.mp4')) return 'video/mp4';
+  if (clean.endsWith('.webm')) return 'video/webm';
+  if (clean.endsWith('.mov')) return 'video/quicktime';
+  return fallback;
+}
+
+function extractTelegramBlocksFromMarkdown(markdown: string = ''): {
+  media: any[];
+  buttons: any[][];
+} {
+  const media: any[] = [];
+  let buttons: any[][] = [];
+
+  const videoMatches = markdown.matchAll(/```tg-video\s*\n([\s\S]*?)\n```/g);
+  for (const m of videoMatches) {
+    try {
+      const parsed = JSON.parse(m[1].trim());
+      if (parsed && typeof parsed === 'object') media.push({ type: 'video', ...parsed });
+    } catch {}
+  }
+
+  const galleryMatches = markdown.matchAll(/```tg-gallery\s*\n([\s\S]*?)\n```/g);
+  for (const m of galleryMatches) {
+    try {
+      const parsed = JSON.parse(m[1].trim());
+      if (Array.isArray(parsed)) {
+        for (const item of parsed) {
+          if (item && typeof item === 'object') media.push(item);
+        }
+      }
+    } catch {}
+  }
+
+  const buttonsMatches = markdown.matchAll(/```tg-buttons\s*\n([\s\S]*?)\n```/g);
+  for (const m of buttonsMatches) {
+    try {
+      const parsed = JSON.parse(m[1].trim());
+      if (Array.isArray(parsed)) buttons = parsed;
+    } catch {}
+  }
+
+  return { media, buttons };
+}
+
 /**
- * Generates RSS 2.0 XML feed (/rss.xml, /feed.xml) for search crawlers, aggregators, and Telegram channels
+ * Generates full RSS 2.0 XML feed (/rss.xml, /feed.xml) for search crawlers, aggregators, and external sites
  */
-export async function generateRssXml(host: string = 'sav-ai.ru'): Promise<string> {
+export async function generateRssXml(
+  host: string = 'savbot.ru',
+  options?: { limit?: number; category?: string }
+): Promise<string> {
   const effectiveHost = normalizeHost(host);
   const baseUrl = `https://${effectiveHost}`;
+  const limit = Math.min(Math.max(Number(options?.limit) || 100, 1), 200);
+  const categoryFilter = options?.category ? String(options.category).trim().toLowerCase() : '';
 
-  const articles = await query(
-    `SELECT slug, title, category, excerpt, content_markdown, cover_image_url, author_name, created_at, updated_at
-     FROM blog_articles WHERE is_published = TRUE ORDER BY created_at DESC LIMIT 100`
-  ).catch(() => []);
+  const [articles, tgSyncRows] = await Promise.all([
+    categoryFilter
+      ? query(
+          `SELECT id, slug, title, category, excerpt, content_markdown, cover_image_url,
+                  read_time_minutes, author_name, author_role, seo_title, seo_description, seo_keywords,
+                  created_at, updated_at
+           FROM blog_articles
+           WHERE is_published = TRUE AND LOWER(category) = $1
+           ORDER BY created_at DESC LIMIT $2`,
+          [categoryFilter, limit]
+        ).catch(() => [])
+      : query(
+          `SELECT id, slug, title, category, excerpt, content_markdown, cover_image_url,
+                  read_time_minutes, author_name, author_role, seo_title, seo_description, seo_keywords,
+                  created_at, updated_at
+           FROM blog_articles
+           WHERE is_published = TRUE
+           ORDER BY created_at DESC LIMIT $1`,
+          [limit]
+        ).catch(() => []),
+    query(
+      `SELECT article_id, post_url, channel_username, channel_title, message_id
+       FROM blog_telegram_sync_posts
+       ORDER BY updated_at DESC LIMIT 300`
+    ).catch(() => [])
+  ]);
+
+  const tgMap = new Map<string, any>();
+  for (const row of tgSyncRows || []) {
+    if (row?.article_id && !tgMap.has(row.article_id)) {
+      tgMap.set(row.article_id, row);
+    }
+  }
 
   const itemsXml = (articles || [])
     .map((art: any) => {
       const link = `${baseUrl}/blog/${encodeURIComponent(art.slug)}`;
-      const pubDate = new Date(art.created_at || Date.now()).toUTCString();
-      const imageUrl = art.cover_image_url && /^https?:\/\//i.test(art.cover_image_url) ? art.cover_image_url : DIRECT_OG_IMAGE_URL;
-      const bodyHtml = markdownToSemanticHtml(art.content_markdown || '');
+      const createdDate = new Date(art.created_at || Date.now());
+      const updatedDate = new Date(art.updated_at || art.created_at || Date.now());
+      const pubDate = createdDate.toUTCString();
+      const publishedIso = createdDate.toISOString();
+      const updatedIso = updatedDate.toISOString();
+
+      const rawCoverUrl =
+        art.cover_image_url && /^https?:\/\//i.test(art.cover_image_url.trim())
+          ? art.cover_image_url.trim()
+          : '';
+      const coverIsVideo = /\.(mp4|webm|mov|m4v)(\?|#|$)/i.test(rawCoverUrl);
+      const rawMarkdown = String(art.content_markdown || '');
+      const bodyHtml = markdownToSemanticHtml(rawMarkdown);
+      const { media, buttons } = extractTelegramBlocksFromMarkdown(rawMarkdown);
+      const tgMeta = tgMap.get(art.id) || null;
+      const firstPhotoUrl = media.find((m) => m?.type === 'photo' && m?.url)?.url;
+      const firstPlayableVideoUrl = media.find((m) => m?.type === 'video' && m?.url && !m?.tooLarge)?.url || '';
+      const coverVideoUrl = coverIsVideo ? rawCoverUrl : firstPlayableVideoUrl;
+      const coverUrl = (!coverIsVideo && rawCoverUrl) ? rawCoverUrl : (firstPhotoUrl || DIRECT_OG_IMAGE_URL);
+      const enclosureUrl = rawCoverUrl || DIRECT_OG_IMAGE_URL;
+
+      // Ensure cover media is included in media array if there are no media items yet
+      const fullMedia =
+        media.length > 0
+          ? media
+          : rawCoverUrl && rawCoverUrl !== DIRECT_OG_IMAGE_URL
+            ? [{ type: coverIsVideo ? 'video' : 'photo', url: rawCoverUrl }]
+            : [];
+
+      const mediaTags = fullMedia
+        .map((m) => {
+          if (m?.type === 'photo' && m?.url) {
+            const mType = guessMimeType(m.url, 'image/jpeg');
+            return `<media:content url="${escapeHtml(m.url)}" medium="image" type="${escapeHtml(mType)}" />`;
+          }
+          if (m?.type === 'video' && m?.url && !m?.tooLarge) {
+            const vType = guessMimeType(m.url, 'video/mp4');
+            return `<media:content url="${escapeHtml(m.url)}" medium="video" type="${escapeHtml(vType)}" />`;
+          }
+          return '';
+        })
+        .filter(Boolean)
+        .join('\n      ');
+
       return `
     <item>
       <title>${escapeHtml(art.title)}</title>
       <link>${link}</link>
       <guid isPermaLink="true">${link}</guid>
       <pubDate>${pubDate}</pubDate>
+      <atom:updated>${updatedIso}</atom:updated>
       <category>${escapeHtml(art.category || 'ИИ-автоматизация')}</category>
       <author>${escapeHtml(art.author_name || 'SAV AI Эксперт')}</author>
-      <description>${escapeHtml(art.excerpt || art.title)}</description>
-      <enclosure url="${escapeHtml(imageUrl)}" type="image/jpeg" />
-      <content:encoded><![CDATA[${bodyHtml}]]></content:encoded>
+      <dc:creator>${escapeHtml(art.author_name || 'SAV AI Эксперт')}</dc:creator>
+      <description><![CDATA[${escapeCdata(art.excerpt || art.title || '')}]]></description>
+      <enclosure url="${escapeHtml(enclosureUrl)}" type="${escapeHtml(guessMimeType(enclosureUrl, 'image/jpeg'))}" />
+      <media:thumbnail url="${escapeHtml(coverUrl)}" />
+      ${mediaTags}
+      <content:encoded><![CDATA[${escapeCdata(bodyHtml)}]]></content:encoded>
+      <sav:id>${escapeHtml(art.id || '')}</sav:id>
+      <sav:slug>${escapeHtml(art.slug || '')}</sav:slug>
+      <sav:publishedAt>${publishedIso}</sav:publishedAt>
+      <sav:updatedAt>${updatedIso}</sav:updatedAt>
+      <sav:category>${escapeHtml(art.category || '')}</sav:category>
+      <sav:readTimeMinutes>${Number(art.read_time_minutes) || 1}</sav:readTimeMinutes>
+      <sav:authorName>${escapeHtml(art.author_name || 'SAV AI Эксперт')}</sav:authorName>
+      <sav:authorRole>${escapeHtml(art.author_role || '')}</sav:authorRole>
+      <sav:coverImage>${escapeHtml(coverUrl)}</sav:coverImage>
+      <sav:coverVideo>${escapeHtml(coverVideoUrl)}</sav:coverVideo>
+      <sav:seoTitle>${escapeHtml(art.seo_title || art.title || '')}</sav:seoTitle>
+      <sav:seoDescription>${escapeHtml(art.seo_description || art.excerpt || '')}</sav:seoDescription>
+      <sav:seoKeywords>${escapeHtml(art.seo_keywords || '')}</sav:seoKeywords>
+      <sav:telegramPostUrl>${escapeHtml(tgMeta?.post_url || '')}</sav:telegramPostUrl>
+      <sav:telegramChannel>${escapeHtml(tgMeta?.channel_username || tgMeta?.channel_title || '')}</sav:telegramChannel>
+      <sav:mediaJson><![CDATA[${escapeCdata(JSON.stringify(fullMedia))}]]></sav:mediaJson>
+      <sav:buttonsJson><![CDATA[${escapeCdata(JSON.stringify(buttons))}]]></sav:buttonsJson>
+      <sav:contentMarkdown><![CDATA[${escapeCdata(rawMarkdown)}]]></sav:contentMarkdown>
     </item>`;
     })
     .join('');
 
   return `<?xml version="1.0" encoding="UTF-8"?>
-<rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:atom="http://www.w3.org/2005/Atom">
+<rss version="2.0"
+     xmlns:content="http://purl.org/rss/1.0/modules/content/"
+     xmlns:atom="http://www.w3.org/2005/Atom"
+     xmlns:dc="http://purl.org/dc/elements/1.1/"
+     xmlns:media="http://search.yahoo.com/mrss/"
+     xmlns:sav="https://${effectiveHost}/ns/blog">
   <channel>
     <title>Блог SAV AI — ИИ-агенты и автоматизация бизнеса</title>
     <link>${baseUrl}/blog</link>
     <description>Экспертные статьи, кейсы окупаемости, инструкции и готовые связки внедрения ИИ-сотрудников для бизнеса.</description>
     <language>ru</language>
+    <lastBuildDate>${new Date().toUTCString()}</lastBuildDate>
     <image>
       <url>${DIRECT_LOGO_URL}</url>
       <title>SAV AI</title>

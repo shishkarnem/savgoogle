@@ -28,8 +28,12 @@ export interface RenderedPageResult {
   mainContent: string;
 }
 
+function isVideoCoverUrl(url?: string | null): boolean {
+  return typeof url === 'string' && /\.(mp4|webm|mov|m4v)(\?|#|$)/i.test(url.trim());
+}
+
 function validImg(url?: string | null): string {
-  if (url && /^https?:\/\//i.test(url.trim())) return url.trim();
+  if (url && /^https?:\/\//i.test(url.trim()) && !isVideoCoverUrl(url)) return url.trim();
   return DIRECT_OG_IMAGE_URL;
 }
 
@@ -369,7 +373,6 @@ export async function renderRouteContent(
                 <h1>${escapeHtml(art.title)}</h1>
                 <p><strong>Рубрика:</strong> ${escapeHtml(art.category || 'ИИ')} · <strong>Время чтения:</strong> ${art.read_time_minutes || 5} мин · <strong>Автор:</strong> ${escapeHtml(art.author_name || 'SAV AI Эксперт')}</p>
                 ${art.excerpt ? `<p><em>${escapeHtml(art.excerpt)}</em></p>` : ''}
-                ${art.cover_image_url ? `<figure><img src="${escapeHtml(coverImg)}" alt="${escapeHtml(art.title)}" /></figure>` : ''}
               </header>
               <section class="article-content">
                 ${bodyHtml}
@@ -783,4 +786,107 @@ export async function renderRouteContent(
       </main>
     `
   };
+}
+
+const STATIC_SPA_PATHS = new Set([
+  '/',
+  '/marketplace',
+  '/gallery',
+  '/admin/gallery',
+  '/blog',
+  '/solutions',
+  '/profile',
+  '/ai-seller',
+  '/ai-seller/result',
+  '/ai-seller/plans',
+  '/calculator',
+  '/calculator/step1',
+  '/calculator/step2',
+  '/calculator/step3',
+  '/calculator/step4',
+  '/calculator/step5',
+  '/calculator/step6',
+  '/calculator/step7',
+  '/calculator/step8',
+  '/experts',
+  '/experts/history',
+  '/system-admin',
+  '/greenland',
+  '/partner',
+  '/immigration',
+  '/constitution'
+]);
+
+const STATIC_SPA_PREFIXES = [
+  '/admin/',
+  '/system-admin/',
+  '/ai-seller/plan/',
+  '/greenland/',
+  '/partner/',
+  '/profile/'
+];
+
+/**
+ * Resolves exact HTTP status code (200 vs 404) for any SPA route so Yandex Webmaster
+ * and search bots never receive a Soft-404 (200 OK) on nonexistent URLs.
+ */
+export async function resolveSpaRouteStatus(urlPath: string): Promise<number> {
+  const cleanPath = (urlPath || '/').split('?')[0].replace(/\/+$/, '') || '/';
+
+  if (STATIC_SPA_PATHS.has(cleanPath)) return 200;
+  if (STATIC_SPA_PREFIXES.some((prefix) => cleanPath.startsWith(prefix))) return 200;
+
+  if (cleanPath.startsWith('/solutions/')) {
+    const parts = cleanPath.replace(/^\/solutions\/?/, '').split('/').filter(Boolean);
+    if (parts.length >= 1 && parts.length <= 2) {
+      const resolved = await resolveSeoClusterData(parts[0], parts[1]);
+      return resolved ? 200 : 404;
+    }
+    return 404;
+  }
+
+  if (cleanPath.startsWith('/blog/category/')) {
+    const rawCat = cleanPath.replace('/blog/category/', '').trim();
+    if (!rawCat) return 404;
+    const decodedCat = decodeURIComponent(rawCat);
+    const rows = await query(
+      `SELECT 1 FROM blog_articles WHERE is_published = TRUE AND LOWER(category) = LOWER($1) LIMIT 1`,
+      [decodedCat]
+    ).catch(() => null);
+    return rows === null ? 200 : rows.length > 0 ? 200 : 404;
+  }
+
+  if (cleanPath.startsWith('/blog/')) {
+    const slug = decodeURIComponent(cleanPath.replace(/^\/blog\//, '')).trim();
+    if (!slug) return 404;
+    const rows = await query(
+      `SELECT 1 FROM blog_articles WHERE (slug = $1 OR id = $1) AND is_published = TRUE LIMIT 1`,
+      [slug]
+    ).catch(() => null);
+    return rows === null ? 200 : rows.length > 0 ? 200 : 404;
+  }
+
+  if (cleanPath.startsWith('/marketplace/') || cleanPath.startsWith('/tproduct/')) {
+    const rawSlug = cleanPath.replace(/^\/(marketplace|tproduct)\//, '').trim();
+    if (!rawSlug) return 404;
+    const decodedSlug = decodeURIComponent(rawSlug).toLowerCase();
+    const direct = await query(
+      `SELECT 1 FROM marketplace_products WHERE id = $1 OR tilda_uid = $1 OR sku = $1 OR url = $1 LIMIT 1`,
+      [decodedSlug]
+    ).catch(() => null);
+    if (direct === null) return 200;
+    if (direct.length > 0) return 200;
+
+    const all = await query(`SELECT id, tilda_uid, name FROM marketplace_products LIMIT 500`).catch(() => null);
+    if (all === null) return 200;
+    const matched = all.some(
+      (p: any) =>
+        slugifyProduct(p.name || '') === decodedSlug ||
+        String(p.id).toLowerCase() === decodedSlug ||
+        String(p.tilda_uid || '').toLowerCase() === decodedSlug
+    );
+    return matched ? 200 : 404;
+  }
+
+  return 404;
 }

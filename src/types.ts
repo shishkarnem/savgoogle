@@ -159,3 +159,12 @@ export interface MarketplaceItem {
   setupTime?: string;
   variants?: ProductVariant[];
 }
+
+export interface AlgorithmItem {
+  id: string;
+  name: string;
+  sphere: string;
+  category: string;
+  segment: string;
+  description: string;
+}
